@@ -9,17 +9,19 @@ export class TimeTracker {
     private idleWatcher: IdleWatcher;
     private storageManager: StorageManager;
     private minBrowseThresholdSeconds: number = 5;
+    private strictWindowFocus: boolean = false;
     
     private currentDocId: string | null = null;
     private currentSessionStart: number = 0;
     private currentSessionIdleTime: number = 0;
 
-    constructor(plugin: Plugin, storageManager: StorageManager, idleThresholdSeconds = 300, minBrowseThresholdSeconds = 5) {
+    constructor(plugin: Plugin, storageManager: StorageManager, idleThresholdSeconds = 300, minBrowseThresholdSeconds = 5, strictWindowFocus = false) {
         this.plugin = plugin;
         this.storageManager = storageManager;
         const isMobile = (plugin as any)?.isMobile ?? false;
         this.idleWatcher = new IdleWatcher(idleThresholdSeconds, this.handleIdleStatusChange.bind(this), 10, isMobile);
         this.minBrowseThresholdSeconds = minBrowseThresholdSeconds;
+        this.strictWindowFocus = strictWindowFocus;
     }
 
     public updateIdleThreshold(minutes: number) {
@@ -36,6 +38,11 @@ export class TimeTracker {
     public updateAfkThreshold(minutes: number) {
         this.idleWatcher.setAfkThreshold(minutes);
         Logger.log(`Updated AFK prompt threshold to ${minutes} minutes`);
+    }
+
+    public updateStrictWindowFocus(strict: boolean) {
+        this.strictWindowFocus = strict;
+        Logger.log(`Updated strict window focus to ${strict}`);
     }
 
     public start() {
@@ -133,11 +140,21 @@ export class TimeTracker {
     }
 
     private handleWindowFocus() {
-        // Could be used to resume tracking if needed
+        if (this.strictWindowFocus) {
+            Logger.log('Strict window focus: window focused, resuming tracking...');
+            if (!this.currentDocId) {
+                setTimeout(() => {
+                    this.detectInitialDocument();
+                }, 200);
+            }
+        }
     }
 
     private handleWindowBlur() {
-        // Could be used to trigger immediate idle or pause tracking
+        if (this.strictWindowFocus) {
+            Logger.log('Strict window focus: window blurred, flushing current session...');
+            this.finishCurrentSession();
+        }
     }
 
     private switchDocument(newDocId: string) {
@@ -205,6 +222,31 @@ export class TimeTracker {
         const ongoingIdleSecs = this.idleWatcher.getOngoingIdleDurationSec();
         const totalIdleSecs = this.currentSessionIdleTime + ongoingIdleSecs;
         return Math.max(0, durationSecs - totalIdleSecs);
+    }
+
+    /**
+     * 获取当前未落盘的实时专注会话数据（供看板等视图动态合并展示）
+     */
+    public getCurrentSessionLog(): TimeLog | null {
+        if (!this.currentDocId || this.currentSessionStart === 0) return null;
+        const now = Date.now();
+        const durationSecs = Math.floor((now - this.currentSessionStart) / 1000);
+        const ongoingIdleSecs = this.idleWatcher.getOngoingIdleDurationSec();
+        const totalIdleSecs = this.currentSessionIdleTime + ongoingIdleSecs;
+        const effectiveDuration = Math.max(0, durationSecs - totalIdleSecs);
+        if (effectiveDuration <= 0) return null;
+
+        const isMobile = (this.plugin as any)?.isMobile ?? false;
+        return {
+            id: '__live_session__',
+            docId: this.currentDocId,
+            startTime: this.currentSessionStart,
+            endTime: now,
+            duration: effectiveDuration,
+            idleTime: totalIdleSecs,
+            type: 'passive',
+            device: isMobile ? 'mobile' : 'desktop'
+        };
     }
 
     public async addManualLog(log: TimeLog): Promise<void> {

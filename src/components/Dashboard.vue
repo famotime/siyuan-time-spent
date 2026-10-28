@@ -1399,6 +1399,23 @@ const loadDataForCurrentScope = async () => {
       return;
     }
 
+    // 动态合并当前未落盘的实时专注会话（消除未切换文档前少算时间的观感偏差）
+    try {
+      const todayStr = sm.getTodayString();
+      if (newDayMap[todayStr] !== undefined) {
+        const liveLog = (plugin as any)?.timeTracker?.getCurrentSessionLog?.();
+        if (liveLog) {
+          const todayLogs = [...(newDayMap[todayStr] || [])];
+          todayLogs.push(liveLog);
+          todayLogs.sort((a: any, b: any) => a.startTime - b.startTime);
+          newDayMap[todayStr] = todayLogs;
+          newLogs = [...newLogs, liveLog].sort((a: any, b: any) => a.startTime - b.startTime);
+        }
+      }
+    } catch (e) {
+      Logger.error('Failed to merge live session into dashboard:', e);
+    }
+
     activeLogs.value = newLogs;
     scopeDayMap.value = newDayMap;
 

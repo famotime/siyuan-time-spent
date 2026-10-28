@@ -344,6 +344,28 @@ export class SettingManager {
       },
     });
 
+    // 1.3.2 严格计时开关项（思源失焦时不计入）
+    this.setting.addItem({
+      title: t("settingStrictWindowFocusTitle"),
+      description: t("settingStrictWindowFocusDesc"),
+      createActionElement: () => {
+        const checkbox = document.createElement("input");
+        checkbox.dataset.settingKey = "strictWindowFocus";
+        checkbox.type = "checkbox";
+        checkbox.className = "b3-switch fn__flex-center";
+        checkbox.checked = !!settings.strictWindowFocus;
+        checkbox.addEventListener("change", async () => {
+          const isChecked = checkbox.checked;
+          settings.strictWindowFocus = isChecked;
+          if (this.plugin.timeTracker) {
+            this.plugin.timeTracker.updateStrictWindowFocus(isChecked);
+          }
+          await this.plugin.saveSettings();
+        });
+        return checkbox;
+      },
+    });
+
     // 1.4 离桌归因提醒卡片开关项
     this.setting.addItem({
       title: t("settingEnableAfkPromptTitle"),
@@ -1005,6 +1027,7 @@ export class SettingManager {
           "openInTab",
           "idleThresholdMinutes",
           "minBrowseThresholdSeconds",
+          "strictWindowFocus",
           "enableAfkPrompt",
           "enableDailyNoteArchiving",
         ],
@@ -1014,6 +1037,8 @@ export class SettingManager {
         id: "pomodoro",
         title: t("settingsGroupPomodoro"),
         keys: [
+          "enableStatusBarTimer",
+          "enableTopBarPomodoro",
           "pomodoroThemeStyle",
           "pomodoroAnimationIntensity",
           "pomodoroWorkMinutes",
@@ -1029,6 +1054,7 @@ export class SettingManager {
           "pomodoroShortcut",
           "pomodoroWheelAdjust",
           "pomodoroAutoStartBreak",
+          "pomodoroMiniAlwaysOnTop",
         ],
         open: true,
       },
@@ -1073,36 +1099,82 @@ export class SettingManager {
       }
     }
 
-    // 描述信息转为悬浮 Tooltip（参照 siyuan-canvas 设计，隐藏占位文本，保持整洁统一单行行高）
-    const settingKeysMapping = [
-      { key: "language", desc: t("settingLanguageDesc") },
-      { key: "enableLog", desc: t("settingEnableLogDesc") },
-      { key: "openInTab", desc: t("settingOpenInTabDesc") },
-      { key: "idleThresholdMinutes", desc: t("settingIdleThresholdDesc") },
-      { key: "minBrowseThresholdSeconds", desc: t("settingMinBrowseThresholdDesc") },
-      { key: "enableAfkPrompt", desc: t("settingEnableAfkPromptDesc") },
-      { key: "enableDailyNoteArchiving", desc: t("settingEnableDailyNoteDesc") },
-      { key: "aiProvider", desc: t("settingsAiProviderDescription") },
-      { key: "aiBaseUrl", desc: t("settingsAiBaseUrlDescription") },
-      { key: "aiApiKey", desc: t("settingsAiApiKeyDescription") },
-      { key: "aiModel", desc: t("settingsAiModelDescription") },
-      { key: "aiModels", desc: t("settingsAiModelsDescription") },
-      { key: "aiRequestTimeoutSeconds", desc: t("settingsAiRequestTimeoutSecondsDescription") },
-      { key: "aiTemperature", desc: t("settingsAiTemperatureDescription") },
-      { key: "aiMaxTokens", desc: t("settingsAiMaxTokensDescription") },
-    ];
+    // 全量设置项描述映射字典，双保险确保每个选项在悬浮时均具备清晰 Tooltip
+    const settingDescriptions: Record<string, string> = {
+      // 基础设置
+      language: t("settingLanguageDesc"),
+      enableLog: t("settingEnableLogDesc"),
+      openInTab: t("settingOpenInTabDesc"),
+      idleThresholdMinutes: t("settingIdleThresholdDesc"),
+      minBrowseThresholdSeconds: t("settingMinBrowseThresholdDesc"),
+      strictWindowFocus: t("settingStrictWindowFocusDesc"),
+      enableAfkPrompt: t("settingEnableAfkPromptDesc"),
+      enableDailyNoteArchiving: t("settingEnableDailyNoteDesc"),
 
-    settingKeysMapping.forEach(({ key, desc }) => {
-      const itemWrapper = itemWrappersMap.get(key);
-      if (!itemWrapper) return;
-      if (!desc) return;
+      // 番茄钟双模引擎设置
+      enableStatusBarTimer: t("settingEnableStatusBarTimerDesc"),
+      enableTopBarPomodoro: t("settingEnableTopBarPomodoroDesc"),
+      pomodoroThemeStyle: t("settingPomodoroThemeStyleDesc"),
+      pomodoroAnimationIntensity: t("settingPomodoroAnimationDesc"),
+      pomodoroWorkMinutes: t("settingPomodoroWorkMinutesDesc"),
+      pomodoroBreakMinutes: t("settingPomodoroBreakMinutesDesc"),
+      pomodoroSound: t("settingPomodoroSoundDesc"),
+      pomodoroNotification: t("settingPomodoroNotificationDesc"),
+      pomodoroCycleSize: t("settingPomodoroCycleSizeDesc"),
+      pomodoroLongBreakMinutes: t("settingPomodoroLongBreakMinutesDesc"),
+      pomodoroAfkGuardian: t("settingPomodoroAfkGuardianDesc"),
+      pomodoroInterruptionLog: t("settingPomodoroInterruptionLogDesc"),
+      pomodoroSmartDuration: t("settingPomodoroSmartDurationDesc"),
+      pomodoroAchievementMoment: t("settingPomodoroAchievementMomentDesc"),
+      pomodoroShortcut: t("settingPomodoroShortcutDesc"),
+      pomodoroWheelAdjust: t("settingPomodoroWheelAdjustDesc"),
+      pomodoroAutoStartBreak: t("settingPomodoroAutoStartBreakDesc"),
+      pomodoroMiniAlwaysOnTop: t("settingPomodoroMiniAlwaysOnTopDesc"),
 
+      // AI 服务设置
+      aiProvider: t("settingsAiProviderDescription"),
+      aiBaseUrl: t("settingsAiBaseUrlDescription"),
+      aiApiKey: t("settingsAiApiKeyDescription"),
+      aiModel: t("settingsAiModelDescription"),
+      aiModels: t("settingsAiModelsDescription"),
+      aiRequestTimeoutSeconds: t("settingsAiRequestTimeoutSecondsDescription"),
+      aiTemperature: t("settingsAiTemperatureDescription"),
+      aiMaxTokens: t("settingsAiMaxTokensDescription"),
+    };
+
+    // 收集所有设置项容器（包含所有分组项及其他未分组项）
+    const allWrappers: HTMLElement[] = [];
+    itemWrappersMap.forEach((wrapper) => {
+      if (!allWrappers.includes(wrapper)) allWrappers.push(wrapper);
+    });
+    container.querySelectorAll(".b3-label.config-item, .config-item").forEach((node) => {
+      const el = node as HTMLElement;
+      if (!allWrappers.includes(el)) allWrappers.push(el);
+    });
+
+    allWrappers.forEach((itemWrapper) => {
+      const keyEl = itemWrapper.querySelector("[data-setting-key]") as HTMLElement | null;
+      const key = keyEl?.dataset.settingKey || "";
       const descEl = itemWrapper.querySelector(".b3-label__text") as HTMLElement | null;
+
+      // 优先从 DOM 读取描述文本，若无则从字典映射获取
+      let desc = descEl?.textContent?.trim() || "";
+      if (!desc && key && settingDescriptions[key]) {
+        desc = settingDescriptions[key];
+      }
+      if (!desc) {
+        const titleEl = itemWrapper.querySelector(".config-name") as HTMLElement | null;
+        desc = titleEl?.textContent?.trim() || "";
+      }
+
+      // 隐藏原生占位文本，保持整洁统一单行行高
       if (descEl) {
         descEl.style.display = "none";
       }
 
+      if (!desc) return;
       itemWrapper.dataset.timeSpentTooltip = desc;
+
       if (!(itemWrapper as any).__tooltipBound) {
         (itemWrapper as any).__tooltipBound = true;
 
@@ -1119,10 +1191,14 @@ export class SettingManager {
           void tooltip.offsetHeight;
 
           const tooltipH = tooltip.offsetHeight || 36;
-          const tooltipW = tooltip.offsetWidth || 240;
+          const tooltipW = tooltip.offsetWidth || 260;
           const rect = itemWrapper.getBoundingClientRect();
-          const top = rect.bottom + 6;
-          const rawLeft = rect.left;
+          let top = rect.bottom + 6;
+          // 若下方超出视口，向上翻转展示
+          if (top + tooltipH > window.innerHeight - 10) {
+            top = Math.max(8, rect.top - tooltipH - 6);
+          }
+          const rawLeft = rect.left + 16;
           const left = Math.max(8, Math.min(rawLeft, window.innerWidth - tooltipW - 8));
 
           tooltip.style.top = `${top}px`;
@@ -1138,6 +1214,19 @@ export class SettingManager {
         });
       }
     });
+
+    if (!(container as any).__tooltipScrollBound) {
+      (container as any).__tooltipScrollBound = true;
+      container.addEventListener(
+        "scroll",
+        () => {
+          const tooltip = this.getOrCreateGlobalTooltip();
+          tooltip.classList.remove("siyuan-time-spent-global-tooltip--show");
+          tooltip.style.display = "none";
+        },
+        { passive: true }
+      );
+    }
 
     const categorizedWrappers = new Set(itemWrappersMap.values());
     const otherWrappers: HTMLElement[] = [];
@@ -1536,7 +1625,9 @@ export class SettingManager {
         font-weight: normal !important;
         line-height: 1.55 !important;
         white-space: pre-wrap !important;
-        width: 240px !important;
+        max-width: 320px !important;
+        min-width: 140px !important;
+        width: max-content !important;
         box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3) !important;
         z-index: 999999 !important;
         pointer-events: none !important;

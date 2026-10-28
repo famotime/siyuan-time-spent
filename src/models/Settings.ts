@@ -5,6 +5,7 @@ export interface PluginSettings {
   openInTab: boolean;
   idleThresholdMinutes?: number;
   minBrowseThresholdSeconds?: number;// 浏览阈值下限（默认 5 秒），低于阈值不纳入统计，为0则不限最低浏览时间
+  strictWindowFocus?: boolean;       // 严格计时模式：思源失去焦点时立即暂停并结清，默认 false
 
   // 番茄钟双模设置
   enableStatusBarTimer?: boolean;    // 是否在状态栏显示专注计时胶囊
@@ -52,6 +53,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   openInTab: true,
   idleThresholdMinutes: 5,
   minBrowseThresholdSeconds: 5,
+  strictWindowFocus: false,
   enableStatusBarTimer: true,
   pomodoroWorkMinutes: 25,
   pomodoroBreakMinutes: 5,

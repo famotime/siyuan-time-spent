@@ -150,7 +150,8 @@ export default class TimeSpentPlugin extends Plugin {
     // 7. 初始化并启动时间追踪器
     const idleSeconds = (this.settings.idleThresholdMinutes || 5) * 60;
     const minBrowseSeconds = this.settings.minBrowseThresholdSeconds ?? 5;
-    this.timeTracker = new TimeTracker(this, this.storageManager, idleSeconds, minBrowseSeconds);
+    const strictFocus = !!this.settings.strictWindowFocus;
+    this.timeTracker = new TimeTracker(this, this.storageManager, idleSeconds, minBrowseSeconds, strictFocus);
     this.timeTracker.start();
 
     // 8. 初始化番茄钟双模引擎与极简悬浮小窗管理器
@@ -259,6 +260,7 @@ export default class TimeSpentPlugin extends Plugin {
       if (this.timeTracker) {
         this.timeTracker.updateIdleThreshold(this.settings.idleThresholdMinutes || 5);
         this.timeTracker.updateMinBrowseThreshold(this.settings.minBrowseThresholdSeconds ?? 5);
+        this.timeTracker.updateStrictWindowFocus(!!this.settings.strictWindowFocus);
       }
       if (this.storageManager) {
         this.storageManager.clearCache();
@@ -537,8 +539,10 @@ export default class TimeSpentPlugin extends Plugin {
             if (toolName === "pauseOrStopTimer") {
               const act = params?.action === "pause" ? "pause" : "stop";
               let elapsed = 25;
-              if (this.pomodoroManager?.stop) {
-                this.pomodoroManager.stop();
+              if ((this.pomodoroManager as any)?.stop) {
+                (this.pomodoroManager as any).stop();
+              } else if (this.pomodoroManager?.discard) {
+                this.pomodoroManager.discard();
               }
               return {
                 success: true,

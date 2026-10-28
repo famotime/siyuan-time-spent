@@ -143,7 +143,12 @@
                 <span class="text-xs sy-text-secondary font-mono font-tabular">
                   {{ formatTime(log.startTime) }} - {{ formatTime(log.endTime) }}
                 </span>
+                <span v-if="log.id === '__live_session__'" class="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center gap-1 shrink-0" :title="t('liveSessionTooltip')">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  {{ t('liveSessionBadge') }}
+                </span>
                 <button 
+                  v-else
                   @click.stop="handleDeleteClick(log)" 
                   class="opacity-0 group-hover:opacity-100 hover:text-rose-500 text-slate-400 transition-all p-0.5 rounded cursor-pointer"
                   :title="t('deleteLogConfirm')"
