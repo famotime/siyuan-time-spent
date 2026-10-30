@@ -2,6 +2,7 @@ import {
   Plugin,
   getFrontend,
   openTab,
+  fetchSyncPost,
 } from "siyuan";
 import { createApp, ref, type Ref } from "vue";
 import "@/index.css";
@@ -158,7 +159,7 @@ export default class TimeSpentPlugin extends Plugin {
     this.pomodoroManager = new PomodoroManager(this);
     this.miniWindowManager = new MiniWindowManager(this);
     this.initStatusBarTimer();
-    if (this.settings.enableTopBarPomodoro !== false) {
+    if (this.settings.enableTopBarPomodoro === true) {
       this.initTopBarPomodoro();
     }
   }
@@ -553,19 +554,105 @@ export default class TimeSpentPlugin extends Plugin {
             }
             if (toolName === "getRecentActivitySummary") {
               const days = Number(params?.days) || 1;
+              let logs: any[] = [];
+              try {
+                if (this.storageManager) {
+                  if (days >= 7) {
+                    logs = await this.storageManager.loadWeekLogs();
+                  } else {
+                    const yesterdayStr = this.storageManager.getDateStringFromDaysAgo(1);
+                    const yLogs = await this.storageManager.loadLogsForDate(yesterdayStr);
+                    const tLogs = await this.storageManager.loadTodayLogs();
+                    logs = [...yLogs, ...tLogs];
+                  }
+                }
+              } catch (e) {
+                Logger.warn("Failed to load logs from storageManager", e);
+              }
+
+              // 聚合真实日志
+              const docDurationMap = new Map<string, number>();
+              const docLastTimeMap = new Map<string, number>();
+              let totalSeconds = 0;
+
+              for (const log of logs) {
+                if (!log?.docId) continue;
+                const dur = Number(log.duration) || 0;
+                totalSeconds += dur;
+                docDurationMap.set(log.docId, (docDurationMap.get(log.docId) || 0) + dur);
+                const end = Number(log.endTime) || Number(log.startTime) || 0;
+                if (!docLastTimeMap.has(log.docId) || end > docLastTimeMap.get(log.docId)!) {
+                  docLastTimeMap.set(log.docId, end);
+                }
+              }
+
+              const sortedDocs = Array.from(docDurationMap.entries()).sort((a, b) => b[1] - a[1]);
+              const docIds = sortedDocs.map(([id]) => id);
+
+              // 批量从思源笔记拉取真实文档标题
+              const titlesMap = new Map<string, string>();
+              if (docIds.length > 0) {
+                try {
+                  const idList = docIds.slice(0, 20).map((id) => `'${id.replace(/'/g, "")}'`).join(", ");
+                  const stmt = `SELECT id, content FROM blocks WHERE id IN (${idList})`;
+                  const res: any = await fetchSyncPost("/api/query/sql", { stmt });
+                  if (res && res.code === 0 && Array.isArray(res.data)) {
+                    for (const row of res.data) {
+                      if (row?.id) titlesMap.set(row.id, row.content || row.id);
+                    }
+                  }
+                } catch (e) {
+                  Logger.warn("Failed to fetch doc titles via sql", e);
+                }
+              }
+
+              const topDocs = sortedDocs.slice(0, 3).map(([id, dur]) => ({
+                docId: id,
+                title: titlesMap.get(id) || id,
+                minutes: Math.round(dur / 60),
+              }));
+
+              let lastEditedDoc: { docId: string; title: string } | undefined = undefined;
+              if (docLastTimeMap.size > 0) {
+                const latestDocEntry = Array.from(docLastTimeMap.entries()).sort((a, b) => b[1] - a[1])[0];
+                if (latestDocEntry) {
+                  lastEditedDoc = {
+                    docId: latestDocEntry[0],
+                    title: titlesMap.get(latestDocEntry[0]) || latestDocEntry[0],
+                  };
+                }
+              }
+
+              // 若暂无记录或无法定位，从思源数据库中拉取最新编辑的文档作为保底
+              if (!lastEditedDoc) {
+                try {
+                  const stmt = "SELECT id, content FROM blocks WHERE type = 'd' AND content != '' ORDER BY updated DESC LIMIT 1";
+                  const res: any = await fetchSyncPost("/api/query/sql", { stmt });
+                  if (res && res.code === 0 && Array.isArray(res.data) && res.data.length > 0) {
+                    const row = res.data[0];
+                    lastEditedDoc = { docId: row.id, title: row.content || "未命名文档" };
+                  }
+                } catch (e) {
+                  Logger.warn("Failed to query fallback doc via sql", e);
+                }
+              }
+
+              const totalMinutes = Math.round(totalSeconds / 60);
+              const docCount = docDurationMap.size;
+
               return {
                 success: true,
                 code: 200,
                 data: {
                   days,
-                  totalMinutes: days >= 7 ? 420 : 85,
-                  docCount: days >= 7 ? 12 : 3,
-                  topDocs: [
-                    { docId: "doc-1", title: "如何使用Opus 5.5创作视频", minutes: 50 },
-                  ],
-                  lastEditedDoc: { docId: "doc-1", title: "如何使用Opus 5.5创作视频" },
+                  totalMinutes,
+                  docCount,
+                  topDocs,
+                  lastEditedDoc,
                 },
-                summaryText: `近 ${days} 天累计专注，最后编辑文档《如何使用Opus 5.5创作视频》。`,
+                summaryText: lastEditedDoc
+                  ? `近 ${days} 天累计专注 ${totalMinutes} 分钟，最后编辑文档《${lastEditedDoc.title}》。`
+                  : `近 ${days} 天暂无专注记录。`,
               };
             }
             return {
