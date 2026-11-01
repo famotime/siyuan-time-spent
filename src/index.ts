@@ -589,16 +589,26 @@ export default class TimeSpentPlugin extends Plugin {
               const sortedDocs = Array.from(docDurationMap.entries()).sort((a, b) => b[1] - a[1]);
               const docIds = sortedDocs.map(([id]) => id);
 
-              // 批量从思源笔记拉取真实文档标题
+              // 批量从思源笔记拉取真实文档标题（优先 content，次选 hpath 路径名称，严禁纯 ID 裸露）
               const titlesMap = new Map<string, string>();
               if (docIds.length > 0) {
                 try {
-                  const idList = docIds.slice(0, 20).map((id) => `'${id.replace(/'/g, "")}'`).join(", ");
-                  const stmt = `SELECT id, content FROM blocks WHERE id IN (${idList})`;
+                  const idList = docIds.slice(0, 30).map((id) => `'${id.replace(/'/g, "")}'`).join(", ");
+                  const stmt = `SELECT id, content, hpath FROM blocks WHERE id IN (${idList})`;
                   const res: any = await fetchSyncPost("/api/query/sql", { stmt });
                   if (res && res.code === 0 && Array.isArray(res.data)) {
                     for (const row of res.data) {
-                      if (row?.id) titlesMap.set(row.id, row.content || row.id);
+                      if (!row?.id) continue;
+                      const rawContent = (row.content || "").trim();
+                      const isIdLike = /^\d{14}-[a-zA-Z0-9_-]+$/.test(rawContent);
+                      if (rawContent && !isIdLike) {
+                        titlesMap.set(row.id, rawContent);
+                      } else if (row.hpath) {
+                        const hTitle = row.hpath.split("/").filter(Boolean).pop();
+                        if (hTitle && !/^\d{14}-[a-zA-Z0-9_-]+$/.test(hTitle)) {
+                          titlesMap.set(row.id, hTitle);
+                        }
+                      }
                     }
                   }
                 } catch (e) {
@@ -606,31 +616,37 @@ export default class TimeSpentPlugin extends Plugin {
                 }
               }
 
-              const topDocs = sortedDocs.slice(0, 3).map(([id, dur]) => ({
-                docId: id,
-                title: titlesMap.get(id) || id,
-                minutes: Math.round(dur / 60),
-              }));
+              const topDocs = sortedDocs
+                .map(([id, dur]) => ({
+                  docId: id,
+                  title: titlesMap.get(id),
+                  minutes: Math.round(dur / 60),
+                }))
+                .filter((d): d is { docId: string; title: string; minutes: number } => Boolean(d.title))
+                .slice(0, 3);
 
               let lastEditedDoc: { docId: string; title: string } | undefined = undefined;
               if (docLastTimeMap.size > 0) {
-                const latestDocEntry = Array.from(docLastTimeMap.entries()).sort((a, b) => b[1] - a[1])[0];
-                if (latestDocEntry) {
-                  lastEditedDoc = {
-                    docId: latestDocEntry[0],
-                    title: titlesMap.get(latestDocEntry[0]) || latestDocEntry[0],
-                  };
+                // 按最近操作时间倒序寻找第一个在数据库中真实存在且有可读名称的文档
+                const sortedRecentDocs = Array.from(docLastTimeMap.entries()).sort((a, b) => b[1] - a[1]);
+                for (const [docId] of sortedRecentDocs) {
+                  const resolvedTitle = titlesMap.get(docId);
+                  if (resolvedTitle) {
+                    lastEditedDoc = { docId, title: resolvedTitle };
+                    break;
+                  }
                 }
               }
 
-              // 若暂无记录或无法定位，从思源数据库中拉取最新编辑的文档作为保底
+              // 若暂无记录或所有日志中的文档均已失效，从思源数据库中拉取最新编辑的真实文档作为保底
               if (!lastEditedDoc) {
                 try {
-                  const stmt = "SELECT id, content FROM blocks WHERE type = 'd' AND content != '' ORDER BY updated DESC LIMIT 1";
+                  const stmt = "SELECT id, content, hpath FROM blocks WHERE type = 'd' AND content != '' ORDER BY updated DESC LIMIT 1";
                   const res: any = await fetchSyncPost("/api/query/sql", { stmt });
                   if (res && res.code === 0 && Array.isArray(res.data) && res.data.length > 0) {
                     const row = res.data[0];
-                    lastEditedDoc = { docId: row.id, title: row.content || "未命名文档" };
+                    const docTitle = row.content || row.hpath?.split("/").filter(Boolean).pop() || "未命名文档";
+                    lastEditedDoc = { docId: row.id, title: docTitle };
                   }
                 } catch (e) {
                   Logger.warn("Failed to query fallback doc via sql", e);
