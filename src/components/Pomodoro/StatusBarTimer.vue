@@ -313,10 +313,7 @@ watch(
       announcement.value = ''
       return
     }
-    completionVisible.value =
-      record.status === 'error'
-      || true
-    if (!completionVisible.value) return
+    completionVisible.value = true
     const message = t(
       record.status === 'error'
         ? 'pomodoroRecordFailed'

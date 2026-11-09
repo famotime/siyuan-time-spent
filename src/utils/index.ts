@@ -1,12 +1,3 @@
-import { createApp } from 'vue';
-
-export function getDomByVueComponent(component: any) {
-  const div = document.createElement('div');
-  const app = createApp(component);
-  app.mount(div);
-  return div;
-}
-
 export function openSiYuanDoc(docId: string): void {
   if (!docId) return;
   const url = `siyuan://blocks/${docId}`;

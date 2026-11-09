@@ -22,11 +22,9 @@ export interface PluginSettings {
 
   // 离桌归因设置
   enableAfkPrompt?: boolean;         // 离桌唤醒后是否弹窗询问归因
-  afkPromptThresholdMinutes?: number;// 触发弹窗的闲置门槛（默认 10 分钟）
 
   // Daily Note 自动沉淀设置
   enableDailyNoteArchiving?: boolean;// 是否启用自动沉淀至日记
-  dailyNoteAutoTime?: string;        // 触发时间点（默认 "23:55"）
 
   // AI 服务设置（支持本地配置及 siyuan-api-switch 接管）
   aiProvider?: string;
@@ -58,9 +56,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   enableTopBarPomodoro: false,
   pomodoroMiniPosition: null,
   enableAfkPrompt: false,
-  afkPromptThresholdMinutes: 10,
   enableDailyNoteArchiving: false,
-  dailyNoteAutoTime: "23:55",
   aiProvider: "openai",
   aiBaseUrl: "",
   aiApiKey: "",

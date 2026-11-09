@@ -42,11 +42,6 @@ export class TimeTracker {
         Logger.log(`Updated min browse threshold to ${this.minBrowseThresholdSeconds} seconds`);
     }
 
-    public updateAfkThreshold(minutes: number) {
-        this.idleWatcher.setAfkThreshold(minutes);
-        Logger.log(`Updated AFK prompt threshold to ${minutes} minutes`);
-    }
-
     public updateStrictWindowFocus(strict: boolean) {
         this.strictWindowFocus = strict;
         Logger.log(`Updated strict window focus to ${strict}`);

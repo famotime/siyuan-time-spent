@@ -17,12 +17,4 @@ export interface TimeLog {
     device?: 'desktop' | 'mobile'; // 数据采集来源设备：桌面端或移动端
 }
 
-export interface DocumentMeta {
-    docId: string;
-    title: string;
-    notebook: string;
-    path: string;
-    tags: string[];
-    color?: string;
-}
 

@@ -26,10 +26,6 @@ export class IdleWatcher {
         this.threshold = Math.max(10, thresholdSeconds) * 1000;
     }
 
-    public setAfkThreshold(minutes: number) {
-        this.afkThresholdMs = Math.max(1, minutes) * 60 * 1000;
-    }
-
     public setIsMobile(isMobile: boolean) {
         this.isMobile = isMobile;
     }
