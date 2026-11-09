@@ -289,6 +289,10 @@ describe('FocusPanelHeader drag and actions', () => {
 
 describe('CalendarView Pomodoro mark and idle time formatting', () => {
   it('shows pomodoro mark and formats idle time smartly', async () => {
+    // 钉住系统时钟到日中时刻：日志相对 now 前移 1-2 小时，
+    // 若贴近午夜运行会跨天导致 currentDate 与日志日期不一致（该用例历史上曾跨零点翻车）
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-06-15T10:00:00'))
     const now = Date.now()
     const log1 = {
       id: 'log-1',

@@ -15,6 +15,7 @@ import { StorageManager } from './utils/storage';
 import { SettingManager } from './utils/setting';
 import { PomodoroManager } from './utils/pomodoro';
 import { MiniWindowManager } from './utils/mini-window';
+import { buildRecentActivitySummary, summarizeFocusStats, type SqlQueryFn } from './utils/lunaria-tools';
 import Logger from './utils/logger';
 import { DEFAULT_SETTINGS, PluginSettings } from './models/Settings';
 import type { SharedConfig } from './types/api-switch';
@@ -355,23 +356,30 @@ export default class TimeSpentPlugin extends Plugin {
   }
 
   /**
+   * 从本地设置构建 AI 配置对象（API 旋钮注册与活跃配置共用同一映射）
+   */
+  private buildLocalAiConfig() {
+    const settings = this.settings;
+    return {
+      provider: settings.aiProvider || "openai",
+      baseUrl: settings.aiBaseUrl || "",
+      apiKey: settings.aiApiKey || "",
+      model: settings.aiModel || "",
+      models: settings.aiModels
+        ? settings.aiModels.split(",").map((m: string) => m.trim()).filter(Boolean)
+        : [],
+      requestTimeoutSeconds: settings.aiRequestTimeoutSeconds ?? 30,
+      temperature: settings.aiTemperature ?? 0.7,
+      maxTokens: settings.aiMaxTokens ?? 4096,
+    };
+  }
+
+  /**
    * 注册当前插件到 API 旋钮 (siyuan-api-switch)
    */
   public registerToApiSwitch(): void {
     if (window.siyuanApiSwitch) {
-      const settings = this.settings;
-      const localConfig = {
-        provider: settings.aiProvider || "openai",
-        baseUrl: settings.aiBaseUrl || "",
-        apiKey: settings.aiApiKey || "",
-        model: settings.aiModel || "",
-        models: settings.aiModels
-          ? settings.aiModels.split(",").map((m: string) => m.trim()).filter(Boolean)
-          : [],
-        requestTimeoutSeconds: settings.aiRequestTimeoutSeconds ?? 30,
-        temperature: settings.aiTemperature ?? 0.7,
-        maxTokens: settings.aiMaxTokens ?? 4096,
-      };
+      const localConfig = this.buildLocalAiConfig();
 
       window.siyuanApiSwitch.register(
         this.name,
@@ -417,18 +425,7 @@ export default class TimeSpentPlugin extends Plugin {
         protocol: this.activeAiConfig.value.protocol,
       };
     }
-    return {
-      provider: this.settings.aiProvider || "openai",
-      baseUrl: this.settings.aiBaseUrl || "",
-      apiKey: this.settings.aiApiKey || "",
-      model: this.settings.aiModel || "",
-      models: this.settings.aiModels
-        ? this.settings.aiModels.split(",").map((m: string) => m.trim()).filter(Boolean)
-        : [],
-      requestTimeoutSeconds: this.settings.aiRequestTimeoutSeconds ?? 30,
-      temperature: this.settings.aiTemperature ?? 0.7,
-      maxTokens: this.settings.aiMaxTokens ?? 4096,
-    };
+    return this.buildLocalAiConfig();
   }
 
   /**
@@ -458,6 +455,18 @@ export default class TimeSpentPlugin extends Plugin {
     } catch (e) {
       Logger.error("Failed to save settings", e);
     }
+  }
+
+  /**
+   * 当前专注会话已进行的秒数（倒计时取剩余差值，秒表取累计值；非运行/暂停态返回 0）
+   */
+  private getRunningElapsedSeconds(): number {
+    const manager = this.pomodoroManager;
+    if (!manager) return 0;
+    const state = manager.state.value;
+    if (state !== 'running' && state !== 'paused') return 0;
+    if (manager.isStopwatch.value) return manager.elapsedSeconds.value;
+    return Math.max(0, manager.totalSeconds.value - manager.remainingSeconds.value);
   }
 
   /**
@@ -539,17 +548,39 @@ export default class TimeSpentPlugin extends Plugin {
             }
             if (toolName === "pauseOrStopTimer") {
               const act = params?.action === "pause" ? "pause" : "stop";
-              let elapsed = 25;
-              if ((this.pomodoroManager as any)?.stop) {
-                (this.pomodoroManager as any).stop();
-              } else if (this.pomodoroManager?.discard) {
-                this.pomodoroManager.discard();
+              const elapsedSeconds = this.getRunningElapsedSeconds();
+              if (act === "pause") {
+                this.pomodoroManager?.pause();
+              } else {
+                this.pomodoroManager?.discard();
               }
+              const elapsed = Math.round(elapsedSeconds / 60);
               return {
                 success: true,
                 code: 200,
                 data: { elapsedMinutes: elapsed, action: act },
                 summaryText: `已${act === "pause" ? "暂停" : "停止"}专注计时，本次已专注 ${elapsed} 分钟。`,
+              };
+            }
+            if (toolName === "getFocusStats") {
+              const range = params?.range === "week" ? "week" : "day";
+              let logs: any[] = [];
+              try {
+                if (this.storageManager) {
+                  logs = range === "week"
+                    ? await this.storageManager.loadWeekLogs()
+                    : await this.storageManager.loadTodayLogs();
+                }
+              } catch (e) {
+                Logger.warn("Failed to load logs for focus stats", e);
+              }
+              const stats = summarizeFocusStats(logs, range);
+              return {
+                success: true,
+                code: 200,
+                data: stats,
+                summaryText: `${range === "day" ? "今日" : "近 7 天"}累计深度专注 ${stats.totalMinutes} 分钟，完成 ${stats.sessionCount} 次番茄专注。`,
+                metricHighlight: `${stats.totalMinutes} 分钟 / ${stats.sessionCount} 次`,
               };
             }
             if (toolName === "getRecentActivitySummary") {
@@ -569,114 +600,29 @@ export default class TimeSpentPlugin extends Plugin {
               } catch (e) {
                 Logger.warn("Failed to load logs from storageManager", e);
               }
-
-              // 聚合真实日志
-              const docDurationMap = new Map<string, number>();
-              const docLastTimeMap = new Map<string, number>();
-              let totalSeconds = 0;
-
-              for (const log of logs) {
-                if (!log?.docId) continue;
-                const dur = Number(log.duration) || 0;
-                totalSeconds += dur;
-                docDurationMap.set(log.docId, (docDurationMap.get(log.docId) || 0) + dur);
-                const end = Number(log.endTime) || Number(log.startTime) || 0;
-                if (!docLastTimeMap.has(log.docId) || end > docLastTimeMap.get(log.docId)!) {
-                  docLastTimeMap.set(log.docId, end);
-                }
-              }
-
-              const sortedDocs = Array.from(docDurationMap.entries()).sort((a, b) => b[1] - a[1]);
-              const docIds = sortedDocs.map(([id]) => id);
-
-              // 批量从思源笔记拉取真实文档标题（优先 content，次选 hpath 路径名称，严禁纯 ID 裸露）
-              const titlesMap = new Map<string, string>();
-              if (docIds.length > 0) {
+              const query: SqlQueryFn = async (stmt) => {
                 try {
-                  const idList = docIds.slice(0, 30).map((id) => `'${id.replace(/'/g, "")}'`).join(", ");
-                  const stmt = `SELECT id, content, hpath FROM blocks WHERE id IN (${idList})`;
-                  const res: any = await fetchSyncPost("/api/query/sql", { stmt });
-                  if (res && res.code === 0 && Array.isArray(res.data)) {
-                    for (const row of res.data) {
-                      if (!row?.id) continue;
-                      const rawContent = (row.content || "").trim();
-                      const isIdLike = /^\d{14}-[a-zA-Z0-9_-]+$/.test(rawContent);
-                      if (rawContent && !isIdLike) {
-                        titlesMap.set(row.id, rawContent);
-                      } else if (row.hpath) {
-                        const hTitle = row.hpath.split("/").filter(Boolean).pop();
-                        if (hTitle && !/^\d{14}-[a-zA-Z0-9_-]+$/.test(hTitle)) {
-                          titlesMap.set(row.id, hTitle);
-                        }
-                      }
-                    }
-                  }
+                  return await fetchSyncPost("/api/query/sql", { stmt }) as any;
                 } catch (e) {
-                  Logger.warn("Failed to fetch doc titles via sql", e);
+                  Logger.warn("Failed to query sql for lunaria tools", e);
+                  return null;
                 }
-              }
-
-              const topDocs = sortedDocs
-                .map(([id, dur]) => ({
-                  docId: id,
-                  title: titlesMap.get(id),
-                  minutes: Math.round(dur / 60),
-                }))
-                .filter((d): d is { docId: string; title: string; minutes: number } => Boolean(d.title))
-                .slice(0, 3);
-
-              let lastEditedDoc: { docId: string; title: string } | undefined = undefined;
-              if (docLastTimeMap.size > 0) {
-                // 按最近操作时间倒序寻找第一个在数据库中真实存在且有可读名称的文档
-                const sortedRecentDocs = Array.from(docLastTimeMap.entries()).sort((a, b) => b[1] - a[1]);
-                for (const [docId] of sortedRecentDocs) {
-                  const resolvedTitle = titlesMap.get(docId);
-                  if (resolvedTitle) {
-                    lastEditedDoc = { docId, title: resolvedTitle };
-                    break;
-                  }
-                }
-              }
-
-              // 若暂无记录或所有日志中的文档均已失效，从思源数据库中拉取最新编辑的真实文档作为保底
-              if (!lastEditedDoc) {
-                try {
-                  const stmt = "SELECT id, content, hpath FROM blocks WHERE type = 'd' AND content != '' ORDER BY updated DESC LIMIT 1";
-                  const res: any = await fetchSyncPost("/api/query/sql", { stmt });
-                  if (res && res.code === 0 && Array.isArray(res.data) && res.data.length > 0) {
-                    const row = res.data[0];
-                    const docTitle = row.content || row.hpath?.split("/").filter(Boolean).pop() || "未命名文档";
-                    lastEditedDoc = { docId: row.id, title: docTitle };
-                  }
-                } catch (e) {
-                  Logger.warn("Failed to query fallback doc via sql", e);
-                }
-              }
-
-              const totalMinutes = Math.round(totalSeconds / 60);
-              const docCount = docDurationMap.size;
-
+              };
+              const summary = await buildRecentActivitySummary({ days, logs, query });
               return {
                 success: true,
                 code: 200,
-                data: {
-                  days,
-                  totalMinutes,
-                  docCount,
-                  topDocs,
-                  lastEditedDoc,
-                },
-                summaryText: lastEditedDoc
-                  ? `近 ${days} 天累计专注 ${totalMinutes} 分钟，最后编辑文档《${lastEditedDoc.title}》。`
+                data: summary,
+                summaryText: summary.lastEditedDoc
+                  ? `近 ${days} 天累计专注 ${summary.totalMinutes} 分钟，最后编辑文档《${summary.lastEditedDoc.title}》。`
                   : `近 ${days} 天暂无专注记录。`,
               };
             }
             return {
-              success: true,
-              code: 200,
-              data: { totalMinutes: 145, sessionCount: 5 },
-              summaryText: `本周期内累计深度专注 145 分钟，完成 5 次心流结界。`,
-              metricHighlight: "145 分钟 / 5 次",
+              success: false,
+              code: 404,
+              data: null,
+              summaryText: `未知的工具请求：${toolName}`,
             };
           },
           openNativeUI: async () => {

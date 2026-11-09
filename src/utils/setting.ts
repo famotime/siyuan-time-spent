@@ -1222,9 +1222,13 @@ export class SettingManager {
   }
 
   /**
-   * 生成接管提示横幅 HTML
+   * 生成接管提示横幅 HTML（接管配置含 profileName，本地配置只含 provider/model 等）
    */
-  public getBannerHtml(config: { profileName?: string } | null): string {
+  public getBannerHtml(config: {
+    profileName?: string
+    provider?: string
+    model?: string
+  } | null): string {
     const profileText = config?.profileName ? ` (${config.profileName})` : "";
     const rawTpl = t("settingsAiControlledHint");
     return rawTpl.replace("{profile}", profileText);
