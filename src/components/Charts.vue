@@ -340,6 +340,83 @@ const trendTitle = computed(() => {
   return `${t('chartTrendMonth')} (${t('chartUnitHours')})`;
 });
 
+// 纵向线性渐变（柱体/面积填充共用）
+function verticalGradient(topColor: string, bottomColor: string) {
+  return {
+    type: 'linear',
+    x: 0,
+    y: 0,
+    x2: 0,
+    y2: 1,
+    colorStops: [
+      { offset: 0, color: topColor },
+      { offset: 1, color: bottomColor },
+    ],
+  };
+}
+
+// 横向线性渐变（排行条形图共用）
+function horizontalGradient(leftColor: string, rightColor: string) {
+  return {
+    type: 'linear',
+    x: 0,
+    y: 0,
+    x2: 1,
+    y2: 0,
+    colorStops: [
+      { offset: 0, color: leftColor },
+      { offset: 1, color: rightColor },
+    ],
+  };
+}
+
+/** 趋势图 option 公共骨架：背景/网格/Tooltip 主题色/双轴样式三份分支共用 */
+function buildTrendOption(
+  tc: typeof themeColors.value,
+  opts: {
+    tooltipFormatter: (params: any) => string;
+    xAxisData: string[];
+    xAxisFontFamily?: string;
+    yAxisName: string;
+    yAxisFontFamily?: string;
+    series: any[];
+  },
+) {
+  return {
+    backgroundColor: 'transparent',
+    grid: { top: '15%', left: '8%', right: '5%', bottom: '15%', containLabel: true },
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: tc.tooltipBg,
+      borderColor: tc.tooltipBorder,
+      textStyle: { color: tc.tooltipText, fontSize: 12 },
+      formatter: opts.tooltipFormatter,
+    },
+    xAxis: {
+      type: 'category',
+      data: opts.xAxisData,
+      axisLine: { lineStyle: { color: tc.axisLine } },
+      axisLabel: {
+        color: tc.axisText,
+        fontSize: 11,
+        ...(opts.xAxisFontFamily ? { fontFamily: opts.xAxisFontFamily } : {}),
+      },
+    },
+    yAxis: {
+      type: 'value',
+      name: opts.yAxisName,
+      nameTextStyle: { color: tc.axisText, fontSize: 11 },
+      splitLine: { lineStyle: { color: tc.splitLine, type: 'dashed' } },
+      axisLabel: {
+        color: tc.axisText,
+        fontSize: 11,
+        ...(opts.yAxisFontFamily ? { fontFamily: opts.yAxisFontFamily } : {}),
+      },
+    },
+    series: opts.series,
+  };
+}
+
 // 时段趋势走势图配置 (自适应明暗主题)
 const barOption = computed(() => {
   const tc = themeColors.value;
@@ -354,32 +431,15 @@ const barOption = computed(() => {
       minutes[h] += Math.round(log.duration / 60);
     });
 
-    return {
-      backgroundColor: 'transparent',
-      grid: { top: '15%', left: '8%', right: '5%', bottom: '15%', containLabel: true },
-      tooltip: {
-        trigger: 'axis',
-        backgroundColor: tc.tooltipBg,
-        borderColor: tc.tooltipBorder,
-        textStyle: { color: tc.tooltipText, fontSize: 12 },
-        formatter: (params: any) => {
-          const item = params[0];
-          return `${item.name}<br/><span class="text-cyan-500 font-bold font-mono">${item.value} ${t('chartUnitMinutes')}</span>`;
-        },
+    return buildTrendOption(tc, {
+      tooltipFormatter: (params: any) => {
+        const item = params[0];
+        return `${item.name}<br/><span class="text-cyan-500 font-bold font-mono">${item.value} ${t('chartUnitMinutes')}</span>`;
       },
-      xAxis: {
-        type: 'category',
-        data: hours.map((h, i) => (i % 3 === 0 ? h : '')),
-        axisLine: { lineStyle: { color: tc.axisLine } },
-        axisLabel: { color: tc.axisText, fontSize: 11, fontFamily: 'monospace' },
-      },
-      yAxis: {
-        type: 'value',
-        name: t('chartUnitMinutes'),
-        nameTextStyle: { color: tc.axisText, fontSize: 11 },
-        splitLine: { lineStyle: { color: tc.splitLine, type: 'dashed' } },
-        axisLabel: { color: tc.axisText, fontSize: 11, fontFamily: 'monospace' },
-      },
+      xAxisData: hours.map((h, i) => (i % 3 === 0 ? h : '')),
+      xAxisFontFamily: 'monospace',
+      yAxisName: t('chartUnitMinutes'),
+      yAxisFontFamily: 'monospace',
       series: [
         {
           name: t('chartFocusTime'),
@@ -391,21 +451,11 @@ const barOption = computed(() => {
           },
           itemStyle: {
             borderRadius: [4, 4, 0, 0],
-            color: {
-              type: 'linear',
-              x: 0,
-              y: 0,
-              x2: 0,
-              y2: 1,
-              colorStops: [
-                { offset: 0, color: '#38bdf8' },
-                { offset: 1, color: '#6366f1' },
-              ],
-            },
+            color: verticalGradient('#38bdf8', '#6366f1'),
           },
         },
       ],
-    };
+    });
   } else if (props.scopeType === 'week') {
     const labels =
       props.dayLabels.length === 7
@@ -418,34 +468,16 @@ const barOption = computed(() => {
       return Number((totalSec / 3600).toFixed(2));
     });
 
-    return {
-      backgroundColor: 'transparent',
-      grid: { top: '15%', left: '8%', right: '5%', bottom: '15%', containLabel: true },
-      tooltip: {
-        trigger: 'axis',
-        backgroundColor: tc.tooltipBg,
-        borderColor: tc.tooltipBorder,
-        textStyle: { color: tc.tooltipText, fontSize: 12 },
-        formatter: (params: any) => {
-          const item = params[0];
-          const hrs = item.value;
-          const mins = Math.round(hrs * 60);
-          return `${item.name}<br/><span class="text-indigo-500 font-bold font-mono">${hrs} ${t('chartUnitHours')}</span> (${mins} ${t('chartUnitMinutes')})`;
-        },
+    return buildTrendOption(tc, {
+      tooltipFormatter: (params: any) => {
+        const item = params[0];
+        const hrs = item.value;
+        const mins = Math.round(hrs * 60);
+        return `${item.name}<br/><span class="text-indigo-500 font-bold font-mono">${hrs} ${t('chartUnitHours')}</span> (${mins} ${t('chartUnitMinutes')})`;
       },
-      xAxis: {
-        type: 'category',
-        data: labels,
-        axisLine: { lineStyle: { color: tc.axisLine } },
-        axisLabel: { color: tc.axisText, fontSize: 11 },
-      },
-      yAxis: {
-        type: 'value',
-        name: t('chartUnitHours'),
-        nameTextStyle: { color: tc.axisText, fontSize: 11 },
-        splitLine: { lineStyle: { color: tc.splitLine, type: 'dashed' } },
-        axisLabel: { color: tc.axisText, fontSize: 11, fontFamily: 'monospace' },
-      },
+      xAxisData: labels,
+      yAxisName: t('chartUnitHours'),
+      yAxisFontFamily: 'monospace',
       series: [
         {
           name: t('chartFocusTime'),
@@ -457,21 +489,11 @@ const barOption = computed(() => {
           },
           itemStyle: {
             borderRadius: [4, 4, 0, 0],
-            color: {
-              type: 'linear',
-              x: 0,
-              y: 0,
-              x2: 0,
-              y2: 1,
-              colorStops: [
-                { offset: 0, color: '#818cf8' },
-                { offset: 1, color: '#4f46e5' },
-              ],
-            },
+            color: verticalGradient('#818cf8', '#4f46e5'),
           },
         },
       ],
-    };
+    });
   } else {
     const labels = props.dayLabels.map((d) => d.label);
     const hoursData = props.dayLabels.map((d) => {
@@ -480,32 +502,15 @@ const barOption = computed(() => {
       return Number((totalSec / 3600).toFixed(2));
     });
 
-    return {
-      backgroundColor: 'transparent',
-      grid: { top: '15%', left: '8%', right: '5%', bottom: '15%', containLabel: true },
-      tooltip: {
-        trigger: 'axis',
-        backgroundColor: tc.tooltipBg,
-        borderColor: tc.tooltipBorder,
-        textStyle: { color: tc.tooltipText, fontSize: 12 },
-        formatter: (params: any) => {
-          const item = params[0];
-          return `${item.name}${t('chartDaySuffix')}: <span class="text-emerald-500 font-bold font-mono">${item.value} ${t('chartUnitHours')}</span>`;
-        },
+    return buildTrendOption(tc, {
+      tooltipFormatter: (params: any) => {
+        const item = params[0];
+        return `${item.name}${t('chartDaySuffix')}: <span class="text-emerald-500 font-bold font-mono">${item.value} ${t('chartUnitHours')}</span>`;
       },
-      xAxis: {
-        type: 'category',
-        data: labels.map((l, i) => (i % 3 === 0 || i === labels.length - 1 ? l : '')),
-        axisLine: { lineStyle: { color: tc.axisLine } },
-        axisLabel: { color: tc.axisText, fontSize: 11, fontFamily: 'monospace' },
-      },
-      yAxis: {
-        type: 'value',
-        name: t('chartUnitHours'),
-        nameTextStyle: { color: tc.axisText, fontSize: 11 },
-        splitLine: { lineStyle: { color: tc.splitLine, type: 'dashed' } },
-        axisLabel: { color: tc.axisText, fontSize: 11, fontFamily: 'monospace' },
-      },
+      xAxisData: labels.map((l, i) => (i % 3 === 0 || i === labels.length - 1 ? l : '')),
+      xAxisFontFamily: 'monospace',
+      yAxisName: t('chartUnitHours'),
+      yAxisFontFamily: 'monospace',
       series: [
         {
           name: t('chartDailyFocus'),
@@ -515,21 +520,11 @@ const barOption = computed(() => {
           data: hoursData,
           lineStyle: { width: 3, color: '#10b981' },
           areaStyle: {
-            color: {
-              type: 'linear',
-              x: 0,
-              y: 0,
-              x2: 0,
-              y2: 1,
-              colorStops: [
-                { offset: 0, color: 'rgba(16, 185, 129, 0.35)' },
-                { offset: 1, color: 'rgba(16, 185, 129, 0.0)' },
-              ],
-            },
+            color: verticalGradient('rgba(16, 185, 129, 0.35)', 'rgba(16, 185, 129, 0.0)'),
           },
         },
       ],
-    };
+    });
   }
 });
 
@@ -580,17 +575,7 @@ const rankingBarOption = computed(() => {
         barWidth: '55%',
         itemStyle: {
           borderRadius: [0, 4, 4, 0],
-          color: {
-            type: 'linear',
-            x: 0,
-            y: 0,
-            x2: 1,
-            y2: 0,
-            colorStops: [
-              { offset: 0, color: '#06b6d4' },
-              { offset: 1, color: '#3b82f6' },
-            ],
-          },
+          color: horizontalGradient('#06b6d4', '#3b82f6'),
         },
         label: {
           show: false,
