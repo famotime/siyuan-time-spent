@@ -1,5 +1,6 @@
 import { sql, appendBlock, updateBlock, lsNotebooks, createDocWithMd } from '../api';
 import type { TimeLog } from '../models/TimeLog';
+import { aggregateByTitle } from './format';
 import { docTitles } from './title-cache';
 import { formatDurationI18n, currentLang } from '../i18n';
 import Logger from './logger';
@@ -50,18 +51,10 @@ export class DailyNoteArchiver {
     const pomodoroLogs = safeLogs.filter(log => log.isPomodoro || log.type === 'pomodoro');
 
     // 聚合文档
-    const aggregated: Record<string, { duration: number; sessions: number }> = {};
-    safeLogs.forEach(log => {
-      const title = docTitles.value[log.docId] || log.docId || (isEn ? 'Unknown Note' : '未知文档');
-      if (!aggregated[title]) {
-        aggregated[title] = { duration: 0, sessions: 0 };
-      }
-      aggregated[title].duration += log.duration;
-      aggregated[title].sessions += 1;
-    });
-
-    const sortedDocs = Object.entries(aggregated).sort((a, b) => b[1].duration - a[1].duration);
-    const topDocs = sortedDocs.slice(0, 5);
+    const topDocs = aggregateByTitle(
+      safeLogs,
+      (id) => docTitles.value[id] || id || (isEn ? 'Unknown Note' : '未知文档'),
+    ).slice(0, 5);
 
     const titlePrefix = isEn ? "Time Spent · Today's Focus Summary" : "源时记 · 今日专注轨迹摘要";
     const netFocusLabel = isEn ? "Net Focus Time" : "净专注时长";
@@ -79,9 +72,9 @@ export class DailyNoteArchiver {
 
     if (topDocs.length > 0) {
       md += `#### ${coreDocsLabel}\n`;
-      topDocs.forEach(([title, stat], idx) => {
-        const pct = totalSeconds > 0 ? Math.round((stat.duration / totalSeconds) * 100) : 0;
-        md += `${idx + 1}. **${title}**：${formatDurationI18n(stat.duration, isEn ? 'en_US' : 'zh_CN')} (${pct}%)\n`;
+      topDocs.forEach((doc, idx) => {
+        const pct = totalSeconds > 0 ? Math.round((doc.duration / totalSeconds) * 100) : 0;
+        md += `${idx + 1}. **${doc.title}**：${formatDurationI18n(doc.duration, isEn ? 'en_US' : 'zh_CN')} (${pct}%)\n`;
       });
       md += `\n`;
     }

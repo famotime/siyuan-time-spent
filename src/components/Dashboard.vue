@@ -879,6 +879,7 @@ import type { TimeLog } from '../models/TimeLog';
 import { usePlugin } from '../main';
 import { AIExportManager } from '../utils/ai-export';
 import { Exporter } from '../utils/exporter';
+import { aggregateByTitle, formatDateKey, startOfWeekMonday } from '../utils/format';
 import { docTitles, fetchDocTitle } from '../utils/title-cache';
 import Logger from '../utils/logger';
 import iconUrl from '../../icon.webp';
@@ -1107,16 +1108,9 @@ const handleArchiveToDailyNote = async () => {
   }
 };
 
-// Formatter
-const formatDateKey = (d: Date): string => {
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
-
+// Formatter：formatDurationI18n 未传语言时回退当前语言
 const formatDuration = (seconds: number) => {
-  return formatDurationI18n(seconds, currentLang.value);
+  return formatDurationI18n(seconds);
 };
 
 // Mode metadata
@@ -1159,10 +1153,7 @@ const currentPeriodLabel = computed(() => {
     const weekNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
     return `${year}年${month}月${date}日 ${weekNames[d.getDay()]}`;
   } else if (calendarMode.value === 'week') {
-    const dayOfWeek = d.getDay();
-    const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-    const monday = new Date(d);
-    monday.setDate(d.getDate() + diffToMonday);
+    const monday = startOfWeekMonday(d);
     const sunday = new Date(monday);
     sunday.setDate(monday.getDate() + 6);
 
@@ -1201,10 +1192,7 @@ const calendarSectionTitle = computed(() => {
     return `日历视图 (${year}年${month}月${date}日 ${weekNames[d.getDay()]})`;
   } else if (calendarMode.value === 'week') {
     const weekNum = getWeekNumber(d);
-    const dayOfWeek = d.getDay();
-    const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-    const monday = new Date(d);
-    monday.setDate(d.getDate() + diffToMonday);
+    const monday = startOfWeekMonday(d);
     const sunday = new Date(monday);
     sunday.setDate(monday.getDate() + 6);
 
@@ -1236,11 +1224,7 @@ const scopeDayLabels = computed(() => {
   if (calendarMode.value === 'day') {
     return [{ key: formatDateKey(d), label: `${month + 1}/${d.getDate()}` }];
   } else if (calendarMode.value === 'week') {
-    const dayOfWeek = d.getDay();
-    const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-    const monday = new Date(d);
-    monday.setDate(d.getDate() + diffToMonday);
-    monday.setHours(0, 0, 0, 0);
+    const monday = startOfWeekMonday(d);
 
     const labels = [];
     const weekNames = getWeekdayNames(currentLang.value);
@@ -1332,22 +1316,19 @@ const sessionAverageSeconds = computed(() => {
 });
 
 const topDocInfo = computed(() => {
-  const aggregated: Record<string, number> = {};
-  activeLogs.value.forEach(l => {
-    const title = docTitles.value[l.docId] || l.docId || t('timelineUnknownDoc');
-    aggregated[title] = (aggregated[title] || 0) + l.duration;
-  });
-
-  const sorted = Object.entries(aggregated).sort((a, b) => b[1] - a[1]);
+  const sorted = aggregateByTitle(
+    activeLogs.value,
+    (id) => docTitles.value[id] || id || t('timelineUnknownDoc'),
+  );
   if (sorted.length === 0) {
     return { title: t('statNoActivity'), durationStr: '0m', percent: 0 };
   }
 
-  const [topTitle, dur] = sorted[0];
-  const pct = totalFocusSeconds.value > 0 ? Math.round((dur / totalFocusSeconds.value) * 100) : 0;
+  const top = sorted[0];
+  const pct = totalFocusSeconds.value > 0 ? Math.round((top.duration / totalFocusSeconds.value) * 100) : 0;
   return {
-    title: topTitle,
-    durationStr: formatDuration(dur),
+    title: top.title,
+    durationStr: formatDuration(top.duration),
     percent: pct
   };
 });

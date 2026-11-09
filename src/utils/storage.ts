@@ -1,5 +1,6 @@
 import { Plugin } from "siyuan"
 import { TimeLog } from "../models/TimeLog"
+import { formatDateKey } from "./format"
 import Logger from "./logger"
 import { readDir } from "../api"
 
@@ -13,10 +14,7 @@ export class StorageManager {
 
   // Get date string in YYYY-MM-DD format
   public formatDate(d: Date): string {
-    const year = d.getFullYear()
-    const month = String(d.getMonth() + 1).padStart(2, '0')
-    const day = String(d.getDate()).padStart(2, '0')
-    return `${year}-${month}-${day}`
+    return formatDateKey(d)
   }
 
   // Get today's date string in YYYY-MM-DD format

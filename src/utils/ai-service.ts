@@ -1,6 +1,7 @@
 import type TimeSpentPlugin from "../index";
 import type { TimeLog } from "../models/TimeLog";
 import { AIExportManager } from "./ai-export";
+import { aggregateByTitle } from "./format";
 import { docTitles } from "./title-cache";
 import Logger from "./logger";
 import { currentLang, formatDurationI18n } from "../i18n";
@@ -48,18 +49,10 @@ export class AIService {
     const totalIdle = safeLogs.reduce((acc, log) => acc + log.idleTime, 0);
 
     // 聚合文档投入并取前 5 项
-    const aggregated: Record<string, { duration: number; sessions: number }> = {};
-    safeLogs.forEach((log) => {
-      const title = docTitles.value[log.docId] || log.docId || (isEn ? "Unknown Document" : "未知文档");
-      if (!aggregated[title]) {
-        aggregated[title] = { duration: 0, sessions: 0 };
-      }
-      aggregated[title].duration += log.duration;
-      aggregated[title].sessions += 1;
-    });
-
-    const sortedDocs = Object.entries(aggregated).sort((a, b) => b[1].duration - a[1].duration);
-    const topDocs = sortedDocs.slice(0, 5);
+    const topDocs = aggregateByTitle(
+      safeLogs,
+      (id) => docTitles.value[id] || id || (isEn ? "Unknown Document" : "未知文档"),
+    ).slice(0, 5);
 
     if (isEn) {
       const scopeLabels: Record<string, string> = {
@@ -73,9 +66,9 @@ export class AIService {
       statsText += `- Total Focus Duration: ${formatDurationI18n(totalSeconds, "en_US")}, Total Sessions: ${safeLogs.length}, Idle Deducted: ${formatDurationI18n(totalIdle, "en_US")}\n`;
       if (topDocs.length > 0) {
         statsText += `- Core Documents (Top ${topDocs.length}):\n`;
-        topDocs.forEach(([name, s]) => {
-          const pct = totalSeconds > 0 ? ((s.duration / totalSeconds) * 100).toFixed(0) : "0";
-          statsText += `  • ${name}: ${formatDurationI18n(s.duration, "en_US")} (${pct}%, ${s.sessions} sessions)\n`;
+        topDocs.forEach((doc) => {
+          const pct = totalSeconds > 0 ? ((doc.duration / totalSeconds) * 100).toFixed(0) : "0";
+          statsText += `  • ${doc.title}: ${formatDurationI18n(doc.duration, "en_US")} (${pct}%, ${doc.sessions} sessions)\n`;
         });
       }
 
@@ -123,9 +116,9 @@ Principles:
       statsText += `- 总专注时长: ${formatDurationI18n(totalSeconds, "zh_CN")}，会话次数: ${safeLogs.length} 次，闲置扣除: ${formatDurationI18n(totalIdle, "zh_CN")}\n`;
       if (topDocs.length > 0) {
         statsText += `- 核心投入文档 (Top ${topDocs.length}):\n`;
-        topDocs.forEach(([name, s]) => {
-          const pct = totalSeconds > 0 ? ((s.duration / totalSeconds) * 100).toFixed(0) : "0";
-          statsText += `  • ${name}: ${formatDurationI18n(s.duration, "zh_CN")} (${pct}%, ${s.sessions}次会话)\n`;
+        topDocs.forEach((doc) => {
+          const pct = totalSeconds > 0 ? ((doc.duration / totalSeconds) * 100).toFixed(0) : "0";
+          statsText += `  • ${doc.title}: ${formatDurationI18n(doc.duration, "zh_CN")} (${pct}%, ${doc.sessions}次会话)\n`;
         });
       }
 

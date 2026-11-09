@@ -131,6 +131,7 @@
 import { computed, ref } from 'vue';
 import type { TimeLog } from '../models/TimeLog';
 import { t, formatDurationI18n, currentLang, getMonthNames, getWeekdayNames } from '../i18n';
+import { formatDateKey, startOfWeekMonday } from '../utils/format';
 
 interface DayItem {
   date: Date;
@@ -165,15 +166,8 @@ const weekdayShortLabels = computed(() => {
     : ['一', '二', '三', '四', '五', '六', '日'];
 });
 
-const formatDateKey = (d: Date): string => {
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
-
 const formatDuration = (seconds: number) => {
-  return formatDurationI18n(seconds, currentLang.value);
+  return formatDurationI18n(seconds);
 };
 
 // Tooltip State
@@ -228,10 +222,7 @@ const calendarWeeks = computed(() => {
   const start = new Date(y, 0, 1);
   const end = new Date(y, 11, 31);
 
-  const startDay = start.getDay();
-  const diffToMonday = startDay === 0 ? -6 : 1 - startDay;
-  const firstMonday = new Date(start);
-  firstMonday.setDate(start.getDate() + diffToMonday);
+  const firstMonday = startOfWeekMonday(start);
 
   const weeks: DayItem[][] = [];
   let currentWeek: DayItem[] = [];

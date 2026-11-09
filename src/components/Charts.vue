@@ -92,6 +92,7 @@ import {
 import VChart from 'vue-echarts';
 import type { TimeLog } from '../models/TimeLog';
 import { docTitles, fetchDocTitle, getDocMeta } from '../utils/title-cache';
+import { aggregateByTitle } from '../utils/format';
 import { t, formatDurationI18n, currentLang, getWeekdayNames } from '../i18n';
 
 use([
@@ -211,21 +212,10 @@ watch(
 
 // 1. 按文档聚合
 const sortedDocs = computed(() => {
-  const aggregated: Record<string, number> = {};
-  props.logs.forEach((log) => {
-    const title = docTitles.value[log.docId] || log.docId || t('unknownDoc');
-    if (!aggregated[title]) {
-      aggregated[title] = 0;
-    }
-    aggregated[title] += log.duration;
-  });
-
-  return Object.keys(aggregated)
-    .map((key) => ({
-      name: key,
-      value: aggregated[key],
-    }))
-    .sort((a, b) => b.value - a.value);
+  return aggregateByTitle(
+    props.logs,
+    (id) => docTitles.value[id] || id || t('unknownDoc'),
+  ).map((agg) => ({ name: agg.title, value: agg.duration }));
 });
 
 // 2. 按笔记本聚合
@@ -649,7 +639,7 @@ const rankingBarOption = computed(() => {
 });
 
 const formatDuration = (seconds: number) => {
-  return formatDurationI18n(seconds, currentLang.value);
+  return formatDurationI18n(seconds);
 };
 </script>
 

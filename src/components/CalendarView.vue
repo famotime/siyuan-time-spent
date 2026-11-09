@@ -354,6 +354,7 @@
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue';
 import type { TimeLog } from '../models/TimeLog';
 import { docTitles, fetchDocTitle } from '../utils/title-cache';
+import { aggregateByTitle, formatDateKey, startOfWeekMonday } from '../utils/format';
 import { sql } from '../api';
 import { t, formatDurationI18n, currentLang, getWeekdayNames } from '../i18n';
 import { openSiYuanDoc } from '../utils';
@@ -422,14 +423,7 @@ const hoverTooltip = ref({
   docCountStr: ''
 });
 
-// Formatters
-const formatDateKey = (d: Date): string => {
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
-
+// Formatters：formatDurationI18n 未传语言时回退当前语言
 const formatTime = (ts: number): string => {
   const d = new Date(ts);
   const h = String(d.getHours()).padStart(2, '0');
@@ -438,7 +432,7 @@ const formatTime = (ts: number): string => {
 };
 
 const formatDuration = (seconds: number) => {
-  return formatDurationI18n(seconds, currentLang.value);
+  return formatDurationI18n(seconds);
 };
 
 // Pomodoro 标记计算
@@ -744,11 +738,7 @@ const dayBlocks = computed<BlockDisplay[]>(() => {
 const weekDays = computed(() => {
   const days = [];
   const curr = new Date(props.currentDate);
-  const dayOfWeek = curr.getDay();
-  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-  const monday = new Date(curr);
-  monday.setDate(curr.getDate() + diffToMonday);
-  monday.setHours(0, 0, 0, 0);
+  const monday = startOfWeekMonday(curr);
 
   const todayKey = formatDateKey(new Date());
 

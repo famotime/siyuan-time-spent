@@ -1,4 +1,5 @@
 import { TimeLog } from '../models/TimeLog';
+import { aggregateByTitle } from './format';
 import { docTitles } from './title-cache';
 
 export class AIExportManager {
@@ -23,17 +24,10 @@ export class AIExportManager {
         const totalIdle = safeLogs.reduce((acc, log) => acc + log.idleTime, 0);
 
         // Aggregate by document
-        const aggregated: Record<string, { duration: number, sessions: number }> = {};
-        safeLogs.forEach(log => {
-            const title = docTitles.value[log.docId] || log.docId || '未知文档';
-            if (!aggregated[title]) {
-                aggregated[title] = { duration: 0, sessions: 0 };
-            }
-            aggregated[title].duration += log.duration;
-            aggregated[title].sessions += 1;
-        });
-
-        const sortedDocs = Object.entries(aggregated).sort((a, b) => b[1].duration - a[1].duration);
+        const sortedDocs = aggregateByTitle(
+            safeLogs,
+            (id) => docTitles.value[id] || id || '未知文档',
+        );
         const topDoc = sortedDocs.length > 0 ? sortedDocs[0] : null;
 
         let md = `#  源时记 · 深度工作与时间复盘报告 (${scopeTitle})\n\n`;
@@ -44,17 +38,17 @@ export class AIExportManager {
         md += `- **专注会话总数**: ${safeLogs.length} 次\n`;
         md += `- **闲置扣除时长**: ${this.formatDuration(totalIdle)}\n`;
         if (topDoc) {
-            const percent = totalSeconds > 0 ? Math.round((topDoc[1].duration / totalSeconds) * 100) : 0;
-            md += `- **主要专注文档**: ${topDoc[0]} (${this.formatDuration(topDoc[1].duration)}, 占比 ${percent}%)\n`;
+            const percent = totalSeconds > 0 ? Math.round((topDoc.duration / totalSeconds) * 100) : 0;
+            md += `- **主要专注文档**: ${topDoc.title} (${this.formatDuration(topDoc.duration)}, 占比 ${percent}%)\n`;
         }
         md += `\n`;
 
         md += `## 2. 文档分布详情 (Document Distribution)\n`;
         md += `| 文档名称 | 专注时长 | 会话次数 | 占比 |\n`;
         md += `| :--- | :--- | :--- | :--- | \n`;
-        sortedDocs.forEach(([docName, stats]) => {
-            const pct = totalSeconds > 0 ? ((stats.duration / totalSeconds) * 100).toFixed(1) : '0';
-            md += `| ${docName} | ${this.formatDuration(stats.duration)} | ${stats.sessions} 次 | ${pct}% |\n`;
+        sortedDocs.forEach((doc) => {
+            const pct = totalSeconds > 0 ? ((doc.duration / totalSeconds) * 100).toFixed(1) : '0';
+            md += `| ${doc.title} | ${this.formatDuration(doc.duration)} | ${doc.sessions} 次 | ${pct}% |\n`;
         });
         md += `\n`;
 

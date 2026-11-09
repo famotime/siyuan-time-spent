@@ -1,6 +1,7 @@
 import type TimeSpentPlugin from '../index';
 import { createApp } from 'vue';
 import MiniPomodoroCapsule from '../components/Pomodoro/MiniPomodoroCapsule.vue';
+import { pad2, toMmSs } from './format';
 import Logger from './logger';
 
 export interface MiniSyncState {
@@ -282,24 +283,15 @@ export class MiniWindowManager {
     if (state === 'idle') {
       if (p.preferStopwatch.value) return '00:00';
       const mins = Math.max(1, Math.round(p.preferredMinutes.value || 25));
-      return `${String(mins).padStart(2, '0')}:00`;
+      return `${pad2(mins)}:00`;
     }
     if (state === 'break') {
-      const sec = p.breakRemainingSeconds.value;
-      const m = Math.floor(sec / 60);
-      const s = sec % 60;
-      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      return toMmSs(p.breakRemainingSeconds.value);
     }
     if (p.isStopwatch.value) {
-      const sec = p.elapsedSeconds.value;
-      const m = Math.floor(sec / 60);
-      const s = sec % 60;
-      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      return toMmSs(p.elapsedSeconds.value);
     }
-    const sec = p.remainingSeconds.value;
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    return toMmSs(p.remainingSeconds.value);
   }
 
   public broadcastState() {

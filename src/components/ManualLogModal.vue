@@ -209,7 +209,7 @@ const availableDocs = computed(() => {
 });
 
 const formatDuration = (seconds: number) => {
-  return formatDurationI18n(seconds, currentLang.value);
+  return formatDurationI18n(seconds);
 };
 
 const setQuickDuration = (minutes: number) => {

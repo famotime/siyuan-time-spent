@@ -9,6 +9,7 @@ import type {
 } from '../../../utils/pomodoro'
 import { computed } from 'vue'
 import { t } from '../../../i18n'
+import { pad2, toMmSs } from '../../../utils/format'
 import { docTitles } from '../../../utils/title-cache'
 
 export interface PomodoroView {
@@ -39,16 +40,6 @@ export interface PomodoroView {
   cycleCompleted: ComputedRef<number>
   cycleSize: ComputedRef<number>
   isBreakPending: ComputedRef<boolean>
-}
-
-function pad(n: number): string {
-  return String(n).padStart(2, '0')
-}
-
-function toMmSs(sec: number): string {
-  const m = Math.floor(sec / 60)
-  const s = sec % 60
-  return `${pad(m)}:${pad(s)}`
 }
 
 /**
@@ -84,7 +75,7 @@ export function usePomodoroPresenter(
     const s = state.value
     if (s === 'idle') {
       if (preferStopwatch.value) return '00:00'
-      return `${pad(preferredMinutes.value)}:00`
+      return `${pad2(preferredMinutes.value)}:00`
     }
     if (s === 'break') {
       return toMmSs(pomodoro.breakRemainingSeconds.value)

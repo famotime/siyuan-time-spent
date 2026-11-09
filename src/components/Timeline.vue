@@ -49,7 +49,7 @@ const formatTime = (ts: number) => {
 };
 
 const formatDuration = (seconds: number) => {
-  return formatDurationI18n(seconds, currentLang.value);
+  return formatDurationI18n(seconds);
 };
 </script>
 
