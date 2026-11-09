@@ -887,6 +887,9 @@ import { t, formatDurationI18n, currentLang, getWeekdayNames } from '../i18n';
 import { DailyNoteArchiver } from '../utils/daily-note';
 import { showMessage } from 'siyuan';
 import { useThemeMode } from '../composables/useThemeMode';
+import { useFocusGoal } from '../composables/useFocusGoal';
+import { useScopeData } from '../composables/useScopeData';
+import { computeScopeKpi, computeAverageFocusSeconds } from '../utils/stats';
 
 const plugin = usePlugin();
 const emit = defineEmits<{
@@ -899,9 +902,7 @@ const { isDarkMode } = useThemeMode();
 // Manual Log Modal State
 const isManualLogModalVisible = ref(false);
 
-// 作用域数据加载状态与竞态请求标识
-const isScopeLoading = ref(false);
-let scopeRequestId = 0;
+// 作用域数据加载：竞态守卫与实时会话合并由 composable 提供
 
 const recentDocOptions = computed(() => {
   const map = new Map<string, string>();
@@ -977,8 +978,12 @@ const handleAfkBreak = () => {
 // State
 const calendarMode = ref<'day' | 'week' | 'month' | 'year'>('week');
 const currentDate = ref<Date>(new Date());
-const activeLogs = ref<TimeLog[]>([]);
-const scopeDayMap = ref<Record<string, TimeLog[]>>({});
+const {
+  activeLogs,
+  scopeDayMap,
+  isScopeLoading,
+  loadDataForCurrentScope,
+} = useScopeData({ plugin, currentDate, calendarMode, toast: (msg) => showToast(msg) });
 const toastMessage = ref<string>('');
 
 // 移动端多栏导航与自适应
@@ -1023,13 +1028,20 @@ const handleMobileTabSwitch = (tab: 'today' | 'calendar' | 'stats') => {
 const isExportMenuOpen = ref<boolean>(false);
 
 // Focus Goal State
-const STORAGE_KEY_FOCUS_GOAL = 'siyuan_time_spent_focus_goal';
-const focusGoal = ref<string>(localStorage.getItem(STORAGE_KEY_FOCUS_GOAL) || '');
-const focusGoalSavedTip = ref<boolean>(false);
-const isEditingFocusGoal = ref<boolean>(false);
-const editGoalInput = ref<string>('');
-const goalInputRef = ref<HTMLInputElement | null>(null);
-let focusGoalTipTimer: ReturnType<typeof setTimeout> | null = null;
+// 专注目标 CRUD：双写持久化与编辑态由 composable 提供
+const {
+  focusGoal,
+  focusGoalSavedTip,
+  isEditingFocusGoal,
+  editGoalInput,
+  goalInputRef,
+  startEditingGoal,
+  confirmGoalEdit,
+  cancelGoalEdit,
+  selectGoalCandidate,
+  clearFocusGoal,
+  restoreFromPlugin,
+} = useFocusGoal({ plugin, toast: (msg) => showToast(msg) });
 
 // 周期动态预设候选
 const currentGoalCandidates = computed(() => {
@@ -1242,13 +1254,9 @@ const scopeDayLabels = computed(() => {
 });
 
 // ==================== KPI COMPUTED ====================
-const totalFocusSeconds = computed(() => {
-  return activeLogs.value.reduce((acc, log) => acc + log.duration, 0);
-});
-
-const totalIdleSeconds = computed(() => {
-  return activeLogs.value.reduce((acc, log) => acc + log.idleTime, 0);
-});
+const scopeKpi = computed(() => computeScopeKpi(activeLogs.value));
+const totalFocusSeconds = computed(() => scopeKpi.value.totalFocusSeconds);
+const totalIdleSeconds = computed(() => scopeKpi.value.totalIdleSeconds);
 
 const scopeFocusSubtitle = computed(() => {
   if (calendarMode.value === 'day') return t('scopeFocusSubtitleDay');
@@ -1262,24 +1270,9 @@ const averageMetricLabel = computed(() => {
   return t('averageMetricDailyAvg');
 });
 
-const averageFocusSeconds = computed(() => {
-  if (calendarMode.value === 'day') {
-    const hourly = Array(24).fill(0);
-    activeLogs.value.forEach(l => {
-      const h = new Date(l.startTime).getHours();
-      hourly[h] += l.duration;
-    });
-    return Math.max(...hourly, 0);
-  } else if (calendarMode.value === 'week') {
-    return Math.round(totalFocusSeconds.value / 7);
-  } else if (calendarMode.value === 'month') {
-    const d = currentDate.value;
-    const daysInMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-    return Math.round(totalFocusSeconds.value / daysInMonth);
-  } else {
-    return Math.round(totalFocusSeconds.value / 365);
-  }
-});
+const averageFocusSeconds = computed(() =>
+  computeAverageFocusSeconds(calendarMode.value, activeLogs.value, totalFocusSeconds.value, currentDate.value)
+);
 
 const averageMetricSubtitle = computed(() => {
   if (calendarMode.value === 'day') return t('averageSubtitlePeak');
@@ -1288,10 +1281,7 @@ const averageMetricSubtitle = computed(() => {
   return t('averageSubtitleYear');
 });
 
-const sessionAverageSeconds = computed(() => {
-  if (activeLogs.value.length === 0) return 0;
-  return Math.round(totalFocusSeconds.value / activeLogs.value.length);
-});
+const sessionAverageSeconds = computed(() => scopeKpi.value.sessionAverageSeconds);
 
 const topDocInfo = computed(() => {
   const sorted = aggregateByTitle(
@@ -1312,90 +1302,7 @@ const topDocInfo = computed(() => {
 });
 
 // ==================== DATA LOADING ====================
-const loadDataForCurrentScope = async () => {
-  if (!plugin || !(plugin as any).storageManager) return;
-  const sm = (plugin as any).storageManager;
-
-  const currentReqId = ++scopeRequestId;
-  isScopeLoading.value = true;
-
-  const d = currentDate.value;
-  const year = d.getFullYear();
-  const month = d.getMonth();
-  const mode = calendarMode.value;
-
-  try {
-    let newLogs: TimeLog[] = [];
-    let newDayMap: Record<string, TimeLog[]> = {};
-
-    if (mode === 'day') {
-      const dateStr = formatDateKey(d);
-      const logs = await sm.loadLogsForDate(dateStr);
-      newLogs = logs;
-      newDayMap = { [dateStr]: logs };
-    } else if (mode === 'week') {
-      const dayOfWeek = d.getDay();
-      const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-      const monday = new Date(d);
-      monday.setDate(d.getDate() + diffToMonday);
-      monday.setHours(0, 0, 0, 0);
-
-      const res = await sm.loadLogsForWeek(monday);
-      newLogs = res.allLogs;
-      newDayMap = res.dayMap;
-    } else if (mode === 'month') {
-      const res = await sm.loadLogsForMonth(year, month + 1);
-      newLogs = res.allLogs;
-      newDayMap = res.dayMap;
-    } else {
-      const res = await sm.loadLogsForYear(year);
-      newLogs = res.allLogs;
-      newDayMap = res.dayMap;
-    }
-
-    // 竞态守卫：如果期间用户触发了新的切换或翻页，则丢弃过期的异步响应
-    if (currentReqId !== scopeRequestId) {
-      return;
-    }
-
-    // 动态合并当前未落盘的实时专注会话（消除未切换文档前少算时间的观感偏差）
-    try {
-      const todayStr = sm.getTodayString();
-      if (newDayMap[todayStr] !== undefined) {
-        const liveLog = (plugin as any)?.timeTracker?.getCurrentSessionLog?.();
-        if (liveLog) {
-          const todayLogs = [...(newDayMap[todayStr] || [])];
-          todayLogs.push(liveLog);
-          todayLogs.sort((a: any, b: any) => a.startTime - b.startTime);
-          newDayMap[todayStr] = todayLogs;
-          newLogs = [...newLogs, liveLog].sort((a: any, b: any) => a.startTime - b.startTime);
-        }
-      }
-    } catch (e) {
-      Logger.error('Failed to merge live session into dashboard:', e);
-    }
-
-    activeLogs.value = newLogs;
-    scopeDayMap.value = newDayMap;
-
-    // 智能去重并按需批量预取文档标题（避免海量 SQL 标题风暴）
-    const uniqueDocIds = Array.from(new Set(newLogs.map((l) => l.docId).filter(Boolean)));
-    for (const docId of uniqueDocIds) {
-      if (!docTitles.value[docId]) {
-        fetchDocTitle(docId);
-      }
-    }
-  } catch (err) {
-    Logger.error('Failed to load data for scope:', err);
-    if (currentReqId === scopeRequestId) {
-      showToast(t('loadDataFailed') || '加载数据失败，请重试');
-    }
-  } finally {
-    if (currentReqId === scopeRequestId) {
-      isScopeLoading.value = false;
-    }
-  }
-};
+// 范围数据加载逻辑已内聚到 useScopeData（本文件保留刷新入口 handleRefreshData）
 
 // 刷新数据
 const handleRefreshData = async () => {
@@ -1511,62 +1418,7 @@ const handleExport = (range: 'current' | 'all', format: 'csv' | 'json') => {
 };
 
 // Focus Goal Management
-const saveFocusGoal = () => {
-  const val = focusGoal.value.trim();
-  try {
-    localStorage.setItem(STORAGE_KEY_FOCUS_GOAL, val);
-    if (plugin && (plugin as any).saveData) {
-      (plugin as any).saveData('focus_goal.json', { goal: val });
-    }
-  } catch (e) {
-    // 忽略异常
-  }
-  focusGoalSavedTip.value = true;
-  if (focusGoalTipTimer) clearTimeout(focusGoalTipTimer);
-  focusGoalTipTimer = setTimeout(() => {
-    focusGoalSavedTip.value = false;
-  }, 2000);
-};
-
-const startEditingGoal = () => {
-  editGoalInput.value = focusGoal.value;
-  isEditingFocusGoal.value = true;
-  nextTick(() => {
-    goalInputRef.value?.focus();
-    goalInputRef.value?.select();
-  });
-};
-
-const confirmGoalEdit = () => {
-  focusGoal.value = editGoalInput.value.trim();
-  saveFocusGoal();
-  isEditingFocusGoal.value = false;
-  showToast(t('saveGoalSuccess'));
-};
-
-const cancelGoalEdit = () => {
-  isEditingFocusGoal.value = false;
-  editGoalInput.value = focusGoal.value;
-};
-
-const selectGoalCandidate = (candidate: string) => {
-  focusGoal.value = candidate;
-  editGoalInput.value = candidate;
-  saveFocusGoal();
-  isEditingFocusGoal.value = false;
-  showToast(t('saveGoalSuccess'));
-};
-
-const clearFocusGoal = () => {
-  focusGoal.value = '';
-  editGoalInput.value = '';
-  saveFocusGoal();
-  isEditingFocusGoal.value = true;
-  showToast(t('clearGoalSuccess'));
-  nextTick(() => {
-    goalInputRef.value?.focus();
-  });
-};
+// 专注目标的具体行为已内聚到 useFocusGoal
 
 // AI Summary
 const openAiSummaryModal = () => {
@@ -1616,26 +1468,14 @@ onMounted(async () => {
   }
 
   loadDataForCurrentScope();
-  // 载入持久化的专注目标
-  if (plugin && (plugin as any).loadData) {
-    try {
-      const data = await (plugin as any).loadData('focus_goal.json');
-      if (data && data.goal && !focusGoal.value) {
-        focusGoal.value = data.goal;
-      }
-    } catch (err) {
-      // 忽略异常
-    }
-  }
+  // 载入持久化的专注目标（localStorage 为先，插件侧兜底）
+  await restoreFromPlugin();
 });
 
 onUnmounted(() => {
   window.removeEventListener('resize', checkMobileView);
   window.removeEventListener('keydown', handleGlobalKeyDown);
   window.removeEventListener('siyuan-time-spent:afk-detected', onAfkDetected);
-  if (focusGoalTipTimer) {
-    clearTimeout(focusGoalTipTimer);
-  }
 });
 
 watch([calendarMode, currentDate], () => {
