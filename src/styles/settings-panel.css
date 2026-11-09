@@ -1,0 +1,271 @@
+/* 折叠卡片容器：与 siyuan-canvas 保持完全一致的优雅圆角卡片 */
+.siyuan-time-spent-settings-details {
+  margin: 6px 0 18px 0 !important;
+  border: 1px solid var(--b3-theme-border, rgba(0,0,0,0.1)) !important;
+  border-radius: 8px !important;
+  background-color: rgba(120, 120, 128, 0.06) !important;
+  display: block !important;
+  transition: all 0.2s ease-in-out !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03) !important;
+  box-sizing: border-box !important;
+}
+.siyuan-time-spent-settings-details[open] {
+  background-color: var(--b3-theme-background) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06) !important;
+}
+
+/* 头部摘要行：完全左对齐、点击展开/折叠 */
+.siyuan-time-spent-settings-summary {
+  padding: 14px 18px !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  user-select: none !important;
+  background-color: rgba(120, 120, 128, 0.04) !important;
+  border-bottom: 1px solid transparent !important;
+  display: flex !important;
+  align-items: center !important;
+  color: var(--b3-theme-on-background) !important;
+  transition: background-color 0.2s ease !important;
+  outline: none !important;
+  border-radius: 8px !important;
+  box-sizing: border-box !important;
+}
+.siyuan-time-spent-settings-details[open] .siyuan-time-spent-settings-summary {
+  border-bottom-color: var(--b3-theme-border) !important;
+  background-color: rgba(120, 120, 128, 0.02) !important;
+  border-radius: 8px 8px 0 0 !important;
+}
+.siyuan-time-spent-settings-summary:hover {
+  background-color: rgba(120, 120, 128, 0.1) !important;
+}
+.siyuan-time-spent-settings-summary::-webkit-details-marker,
+.siyuan-time-spent-settings-summary::marker {
+  display: none !important;
+}
+.siyuan-time-spent-settings-summary-arrow {
+  margin-right: 12px !important;
+  width: 16px !important;
+  height: 16px !important;
+  color: var(--b3-theme-on-background) !important;
+  transition: transform 0.2s ease !important;
+  opacity: 0.8 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.siyuan-time-spent-settings-arrow-svg {
+  width: 100% !important;
+  height: 100% !important;
+  fill: currentColor !important;
+  transition: transform 0.2s ease !important;
+}
+.siyuan-time-spent-settings-details[open] .siyuan-time-spent-settings-summary-arrow {
+  transform: rotate(90deg) !important;
+}
+.siyuan-time-spent-settings-summary-title {
+  flex: 1 !important;
+  letter-spacing: 0.5px !important;
+}
+
+/* 状态胶囊徽标 */
+.siyuan-time-spent-ai-badge {
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  padding: 2px 8px !important;
+  border-radius: 12px !important;
+  background-color: var(--b3-theme-surface-lighter, rgba(120, 120, 128, 0.15)) !important;
+  color: var(--b3-theme-on-surface-mute, #888) !important;
+  margin-right: 4px !important;
+}
+.siyuan-time-spent-ai-badge--managed {
+  background-color: rgba(63, 81, 181, 0.15) !important;
+  color: #5c6bc0 !important;
+}
+
+/* 内容面板容器 */
+.siyuan-time-spent-settings-details-content {
+  padding: 6px 12px 10px 12px !important;
+  box-sizing: border-box !important;
+}
+
+/* 内部条目行：单行水平布局、左右绝对对齐 */
+.siyuan-time-spent-settings-details-content > .fn__flex,
+.siyuan-time-spent-settings-details-content > .b3-label,
+.siyuan-time-spent-settings-details-content > .config-item,
+.b3-dialog__content .config-item:has([data-setting-key]) {
+  padding: 10px 12px !important;
+  margin: 2px 0 !important;
+  border-bottom: 1px solid var(--b3-theme-border-mute, rgba(0, 0, 0, 0.04)) !important;
+  border-radius: 6px !important;
+  transition: background-color 0.15s ease !important;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  box-sizing: border-box !important;
+}
+.siyuan-time-spent-settings-details-content > *:hover {
+  background-color: var(--b3-theme-hover) !important;
+}
+.siyuan-time-spent-settings-details-content > *:last-child {
+  border-bottom: none !important;
+}
+
+/* 消除思源默认换行分栏 */
+.b3-dialog__content .config-item:has([data-setting-key]) > .fn__flex-1,
+.siyuan-time-spent-settings-details-content .config-item:has([data-setting-key]) > .fn__flex-1 {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  width: auto !important;
+  max-width: none !important;
+  margin-bottom: 0 !important;
+  margin-right: 16px !important;
+}
+.b3-dialog__content .config-item:has([data-setting-key]) .config-name,
+.siyuan-time-spent-settings-details-content .config-item:has([data-setting-key]) .config-name {
+  margin-bottom: 0 !important;
+  line-height: 20px !important;
+  font-size: 14px !important;
+}
+.b3-dialog__content .config-item:has([data-setting-key]) > .fn__space,
+.siyuan-time-spent-settings-details-content .config-item:has([data-setting-key]) > .fn__space {
+  display: none !important;
+}
+
+/* 文本输入框：固定 200px 尺寸靠右对齐 */
+.b3-dialog__content .config-item > input[data-setting-key]:not([type="checkbox"]),
+.siyuan-time-spent-settings-details-content input[data-setting-key]:not([type="checkbox"]) {
+  flex: 0 0 200px !important;
+  width: 200px !important;
+  min-width: 200px !important;
+  max-width: 200px !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  align-self: center !important;
+}
+
+/* 开关控件：思源标准 26px × 16px 样式 */
+.b3-dialog__content .config-item input[data-setting-key][type="checkbox"],
+.b3-dialog__content input[data-setting-key][type="checkbox"],
+.siyuan-time-spent-settings-details-content input[data-setting-key][type="checkbox"],
+input[data-setting-key][type="checkbox"].fn__size200,
+input[data-setting-key][type="checkbox"] {
+  position: relative !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  width: 26px !important;
+  min-width: 26px !important;
+  max-width: 26px !important;
+  height: 16px !important;
+  min-height: 16px !important;
+  max-height: 16px !important;
+  flex: 0 0 26px !important;
+  box-sizing: border-box !important;
+  background-color: var(--b3-switch-background, #e1e3e1) !important;
+  border: 1px solid var(--b3-switch-border, rgba(120, 120, 128, 0.3)) !important;
+  border-radius: 12px !important;
+  outline: none !important;
+  cursor: pointer !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease !important;
+  display: inline-block !important;
+  margin: 0 !important;
+}
+.b3-dialog__content input[data-setting-key][type="checkbox"]:checked,
+input[data-setting-key][type="checkbox"]:checked {
+  background-color: var(--b3-switch-checked-background, var(--b3-theme-primary, #3575f0)) !important;
+  border-color: transparent !important;
+}
+.b3-dialog__content input[data-setting-key][type="checkbox"]::after,
+input[data-setting-key][type="checkbox"]::after {
+  content: "" !important;
+  position: absolute !important;
+  top: 50% !important;
+  left: 7px !important;
+  transform: translate(-50%, -50%) !important;
+  width: 8px !important;
+  height: 8px !important;
+  border-radius: 50% !important;
+  background-color: var(--b3-switch-border, rgba(0, 0, 0, 0.4)) !important;
+  transition: left 0.12s ease, width 0.12s ease, height 0.12s ease, background-color 0.12s ease !important;
+  pointer-events: none !important;
+  box-shadow: none !important;
+}
+.b3-dialog__content input[data-setting-key][type="checkbox"]:checked::after,
+input[data-setting-key][type="checkbox"]:checked::after {
+  left: 17px !important;
+  width: 12px !important;
+  height: 12px !important;
+  background-color: var(--b3-switch-checked, #ffffff) !important;
+}
+
+/* AI 接管提示 Banner（警告黄色虚线框） */
+.siyuan-time-spent-settings-banner {
+  margin: 6px 12px 12px 12px !important;
+  padding: 10px 14px !important;
+  background-color: rgba(246, 190, 0, 0.1) !important;
+  border: 1px dashed rgba(246, 190, 0, 0.4) !important;
+  border-radius: 6px !important;
+  color: var(--b3-theme-warning, #f6be00) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.5 !important;
+}
+
+/* AI 设置分隔区 */
+.siyuan-time-spent-settings-separator {
+  margin: 18px 12px 10px 12px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+}
+.siyuan-time-spent-settings-separator--first {
+  margin-top: 6px !important;
+}
+.siyuan-time-spent-settings-separator-title {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: var(--b3-theme-on-surface-mute, rgba(0,0,0,0.5)) !important;
+  letter-spacing: 0.8px !important;
+}
+
+/* 接管置灰禁用样式 */
+.siyuan-time-spent-settings-item--disabled {
+  opacity: 0.55 !important;
+  pointer-events: none !important;
+  background-color: rgba(120, 120, 128, 0.02) !important;
+  filter: grayscale(1) !important;
+}
+.siyuan-time-spent-settings-item--disabled input {
+  cursor: not-allowed !important;
+}
+
+/* 挂在 body 下的全局气泡浮层，彻底防 overflow 裁剪 */
+.siyuan-time-spent-global-tooltip {
+  position: fixed !important;
+  background-color: #1e1e2e !important;
+  color: #e2e8f0 !important;
+  border: 1px solid rgba(255,255,255,0.12) !important;
+  padding: 7px 13px !important;
+  border-radius: 7px !important;
+  font-size: 12px !important;
+  font-weight: normal !important;
+  line-height: 1.55 !important;
+  white-space: pre-wrap !important;
+  max-width: 320px !important;
+  min-width: 140px !important;
+  width: max-content !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3) !important;
+  z-index: 999999 !important;
+  pointer-events: none !important;
+  display: none;
+  opacity: 0;
+  transform: scale(0.88) translateY(4px);
+  transform-origin: bottom center;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+.siyuan-time-spent-global-tooltip.siyuan-time-spent-global-tooltip--show {
+  opacity: 1 !important;
+  transform: scale(1) translateY(0) !important;
+}
