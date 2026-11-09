@@ -140,6 +140,22 @@
 
 ‍
 
+## 🛠️ 开发
+
+本项目使用 pnpm 管理依赖（`preinstall` 强制校验），核心命令：
+
+| 命令 | 说明 |
+| :--- | :--- |
+| `pnpm dev` | 监听模式构建（开发调试） |
+| `pnpm build` | 正式构建并自动执行插件产物合规校验 |
+| `pnpm test:pomodoro` | 运行全量 Vitest 单元测试（当前 171 个用例） |
+| `pnpm typecheck` / `pnpm check:sfc` | TypeScript 与 SFC 脚本静态体检 |
+| `pnpm release:*` | 版本发布打包（patch / minor / major） |
+
+架构与模块职责详见 [docs/project-structure.md](./docs/project-structure.md)，重构决策记录见 [docs/refactor-plan.md](./docs/refactor-plan.md)。
+
+‍
+
 ## ⚙️ 常见问题 (FAQ)
 
 - **插件在后台记录会拖慢思源笔记或影响打字流畅度吗？**   
