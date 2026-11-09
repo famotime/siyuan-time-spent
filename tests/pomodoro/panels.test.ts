@@ -99,19 +99,15 @@ describe('duration controls', () => {
 describe('quiet state controls', () => {
   const props = {
     state: 'running',
-    frozen: false,
-    afkIdleSeconds: 0,
-    afkReturn: null,
     interruptionEnabled: true,
     noteDraft: '',
     previousNotes: [],
     confirmingDiscard: false,
   }
-  it('does not treat AFK as a manually paused timer', async () => {
+  it('emits pause (not resume) while running', async () => {
     const wrapper = render(RunningPanel, {
       ...props,
-      frozen: true,
-      afkIdleSeconds: 180,
+      state: 'running',
     })
     await wrapper.get('.st-pomo-button--primary').trigger('click')
     expect(wrapper.emitted('pause')).toHaveLength(1)

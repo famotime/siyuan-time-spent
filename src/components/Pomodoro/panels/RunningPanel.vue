@@ -2,31 +2,6 @@
   <section class="pomo-running">
     <div class="pomo-running__controls">
       <div
-        v-if="afkReturn"
-        class="st-pomo-inset pomo-return"
-        role="status"
-      >
-        <p class="st-pomo-help">
-          {{
-            t('pomodoroAfkWelcomeDesc', { time: formatIdle(afkReturn.idleSec) })
-          }}
-        </p>
-        <button
-          type="button"
-          class="st-pomo-button st-pomo-button--quiet"
-          @click="$emit('dismissAfk')"
-        >
-          {{ t('pomodoroDismiss') }}
-        </button>
-      </div>
-      <p
-        v-if="frozen"
-        class="st-pomo-help pomo-away"
-      >
-        {{ t('pomodoroAwayCounting', { time: formatIdle(afkIdleSeconds) }) }}
-      </p>
-
-      <div
         v-if="confirmingDiscard"
         class="pomo-running__actions"
         role="group"
@@ -106,13 +81,9 @@ import {
   watch,
 } from 'vue'
 import { t } from '../../../i18n'
-import { formatIdle } from '../composables/usePomodoroPresenter'
 
 const props = defineProps<{
   state: 'running' | 'paused'
-  frozen: boolean
-  afkIdleSeconds: number
-  afkReturn: { idleSec: number, at: number } | null
   confirmingDiscard: boolean
 }>()
 
@@ -122,7 +93,6 @@ const emit = defineEmits<{
   (e: 'finish'): void
   (e: 'confirmDiscard'): void
   (e: 'update:confirmingDiscard', value: boolean): void
-  (e: 'dismissAfk'): void
 }>()
 
 const cancelButton = ref<HTMLButtonElement | null>(null)
@@ -181,17 +151,6 @@ defineExpose({ closeExpanded })
 .pomo-running > .st-pomo-button svg {
   width: 18px;
   height: 18px;
-}
-.pomo-return {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.pomo-return p {
-  flex: 1;
-}
-.pomo-away {
-  text-align: center;
 }
 .st-pomo-button--danger-text {
   color: var(--st-pomo-danger, #ef4444);

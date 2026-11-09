@@ -117,26 +117,6 @@ describe('chrono dial hands', () => {
     expect(handAngle(wrapper, 'second')).toBe(0)
     expect(handAngle(wrapper, 'minute')).toBe(0)
   })
-
-  it('freeze the basis at the moment of leaving the desk', async () => {
-    const pomodoro = makeManager()
-    pomodoro.start(25)
-    vi.advanceTimersByTime(300_000)
-    // 冻结通常由 probeAfk 取样，这里直接复刻它记录的墙钟基线
-    const clock = pomodoro as unknown as {
-      afkFrozen: { value: boolean }
-      afkFreezeElapsedMs: number
-    }
-    clock.afkFrozen.value = true
-    clock.afkFreezeElapsedMs = 300_000
-    const base = pomodoro.getTimeBase()
-    expect(base).toMatchObject({
-      live: false,
-      elapsedMs: 300_000,
-    })
-    vi.advanceTimersByTime(60_000)
-    expect(pomodoro.getTimeBase().elapsedMs).toBe(300_000)
-  })
 })
 
 describe('pomodoro time base', () => {

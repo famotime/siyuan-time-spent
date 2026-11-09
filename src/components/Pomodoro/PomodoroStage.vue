@@ -2,7 +2,7 @@
   <div
     class="sy-pomo-stage"
     :class="{ 'is-breathing': breathing }"
-    :data-pomo-phase="stagePhase"
+    :data-pomo-phase="uiPhase"
     :data-pomo-motion="intensity"
     :style="digitStyle"
     role="timer"
@@ -83,7 +83,6 @@ const props = withDefaults(
     progress: number
     displayText: string
     subtitle: string
-    frozen: boolean
     intensity: 'calm' | 'expressive'
     isStopwatch?: boolean
     breathing?: boolean
@@ -104,7 +103,6 @@ const props = withDefaults(
   },
 )
 
-const stagePhase = computed(() => (props.frozen ? 'frozen' : props.uiPhase))
 const stopwatch = computed(
   () =>
     props.isStopwatch

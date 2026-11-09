@@ -5,7 +5,6 @@
     class="sy-pomo-capsule st-pomo-ui st-pomo-anim-soft"
     :data-pomo-motion="intensity"
     :data-pomo-phase="view.uiPhase.value"
-    :data-pomo-frozen="view.isFrozen.value ? 'true' : 'false'"
     :class="{
       'is-active': view.state.value !== 'idle',
       'is-celebrating': pulse,
@@ -38,7 +37,7 @@
         stroke-width="2"
         stroke-linecap="round"
         :stroke-dasharray="56.55"
-        :stroke-dashoffset="56.55 * (1 - view.progress.value)"
+        :stroke-dashoffset="56.55 * (1 - view.rawProgress.value)"
         transform="rotate(-90 12 12)"
       />
     </svg>
@@ -98,9 +97,8 @@ defineExpose({ capsuleEl })
 .sy-pomo-capsule.is-active {
   color: var(--st-pomo-ink);
 }
-/* 相位配色：运行/暂停用琥珀，短休息青，长休息青蓝，凝滞去饱和。
-   底色与文字都取同一语义令牌族，避开 --st-bg-* 旧令牌。
-   frozen 排在最后：它与 paused 同位相，必须压过相位规则。 */
+/* 相位配色：运行/暂停用琥珀，短休息青，长休息青蓝。
+   底色与文字都取同一语义令牌族，避开 --st-bg-* 旧令牌。 */
 .sy-pomo-capsule[data-pomo-phase='focus'],
 .sy-pomo-capsule[data-pomo-phase='paused'] {
   background: var(--st-pomo-active-bg);
@@ -117,18 +115,12 @@ defineExpose({ capsuleEl })
   border-color: var(--st-pomo-longbreak-border);
   color: var(--st-pomo-longbreak-text);
 }
-.sy-pomo-capsule[data-pomo-frozen='true'] {
-  background: var(--st-pomo-frozen-bg);
-  border-color: var(--st-pomo-frozen-border);
-  color: var(--st-pomo-frozen-text);
-}
 .sy-pomo-capsule > svg {
   width: 18px;
   height: 18px;
   flex-shrink: 0;
   color: var(--st-pomo-accent);
 }
-.sy-pomo-capsule[data-pomo-frozen='true'] > svg,
 .sy-pomo-capsule:not([data-pomo-phase='idle']) > svg {
   color: inherit;
 }

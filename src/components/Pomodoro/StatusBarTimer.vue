@@ -49,7 +49,6 @@
       @update:noteDraft="noteDraft = $event"
       @saveNote="saveNote"
       @skipNote="noteDraft = ''"
-      @dismissAfk="pomodoro.dismissAfkReturn()"
       @startBreak="pomodoro.startBreakCountdown()"
       @skipBreak="pomodoro.skipBreak()"
       @extendBreak="pomodoro.extendBreak($event)"

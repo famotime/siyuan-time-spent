@@ -8,38 +8,30 @@ import type {
   UiPhase,
 } from '../../../utils/pomodoro'
 import { computed } from 'vue'
-import {
-  formatDurationI18n,
-  t,
-} from '../../../i18n'
+import { t } from '../../../i18n'
 import { docTitles } from '../../../utils/title-cache'
 
 export interface PomodoroView {
   /** 原始状态机，决定按钮等行为分支 */
   state: ComputedRef<'idle' | 'running' | 'paused' | 'break'>
-  /** 派生视图相位，决定色温与氛围；冻结态对外表现为 paused */
+  /** 派生视图相位，决定色温与氛围 */
   uiPhase: ComputedRef<UiPhase>
   /** 表盘主时间 */
   displayText: ComputedRef<string>
   /** 表盘副标 */
   subtitle: ComputedRef<string>
-  /** 归一化进度，冻结时返回冻结快照 */
-  progress: ComputedRef<number>
-  /** 未冻结的原始进度 */
+  /** 归一化进度（0..1） */
   rawProgress: ComputedRef<number>
   isStopwatch: ComputedRef<boolean>
-  isFrozen: ComputedRef<boolean>
   elapsedSeconds: ComputedRef<number>
   /** 表盘走时基线：毫秒精度已过时长 */
   motionElapsedMs: ComputedRef<number>
-  /** 表盘是否按墙钟推进；暂停与冻结时停在快照处 */
+  /** 表盘是否按墙钟推进；暂停时停在快照处 */
   motionLive: ComputedRef<boolean>
   /** 表盘一整圈对应的毫秒数 */
   motionTotalMs: ComputedRef<number>
   /** 正计时走秒环（一圈一分钟），倒计时与休息走整段进度 */
   motionSweep: ComputedRef<boolean>
-  afkIdleSeconds: ComputedRef<number>
-  afkReturn: ComputedRef<{ idleSec: number, at: number } | null>
   capsuleText: ComputedRef<string>
   capsuleTooltip: ComputedRef<string>
   docName: ComputedRef<string>
@@ -73,10 +65,7 @@ export function usePomodoroPresenter(
   const state = computed(() => pomodoro.state.value)
   const uiPhase = computed(() => pomodoro.uiPhase.value)
   const isStopwatch = computed(() => pomodoro.isStopwatch.value)
-  const isFrozen = computed(() => pomodoro.afkFrozen.value)
   const elapsedSeconds = computed(() => pomodoro.elapsedSeconds.value)
-  const afkIdleSeconds = computed(() => pomodoro.afkIdleSeconds.value)
-  const afkReturn = computed(() => pomodoro.afkReturn.value)
 
   /**
    * 走时基线直接读采样快照：墙钟不可响应，采样由每个 tick 与每次状态切换负责。
@@ -90,11 +79,6 @@ export function usePomodoroPresenter(
   const motionSweep = computed(() => timeBase.value.sweep)
 
   const rawProgress = computed(() => pomodoro.computeRawProgress())
-
-  /** 冻结时进度原地凝滞在快照值 */
-  const progress = computed(() =>
-    isFrozen.value ? pomodoro.getFrozenProgress() : rawProgress.value,
-  )
 
   const displayText = computed(() => {
     const s = state.value
@@ -135,13 +119,11 @@ export function usePomodoroPresenter(
   })
 
   /**
-   * 色彩温度：专注中升温、休息中降温、暂停收敛、冻结去饱和
+   * 色彩温度：专注中升温、休息中降温、暂停收敛
    * 只输出 0..1，颜色合成全部交给 CSS color-mix
    */
   const capsuleText = computed(() => {
     const s = state.value
-    if (isFrozen.value)
-      return `${t('pomodoroAfkFrozenBadge')} ${displayText.value}`
     if (s === 'running') {
       return displayText.value
     }
@@ -163,9 +145,6 @@ export function usePomodoroPresenter(
 
   const capsuleTooltip = computed(() => {
     const s = state.value
-    if (isFrozen.value) {
-      return `${t('pomodoroTimerTitle')}: ${t('pomodoroAfkAway', { time: formatIdle(afkIdleSeconds.value) })} · 点击管理`
-    }
     if (s === 'running') {
       return `${t('pomodoroTimerTitle')}: ${displayText.value} · 点击管理`
     }
@@ -198,17 +177,13 @@ export function usePomodoroPresenter(
     uiPhase,
     displayText,
     subtitle,
-    progress,
     rawProgress,
     isStopwatch,
-    isFrozen,
     elapsedSeconds,
     motionElapsedMs,
     motionLive,
     motionTotalMs,
     motionSweep,
-    afkIdleSeconds,
-    afkReturn,
     capsuleText,
     capsuleTooltip,
     docName,
@@ -217,9 +192,4 @@ export function usePomodoroPresenter(
     cycleSize: computed(() => pomodoro.cycleSize.value),
     isBreakPending: computed(() => pomodoro.isBreakPending.value),
   }
-}
-
-/** 离桌时长的可读表述，跟随当前语言 */
-export function formatIdle(sec: number): string {
-  return formatDurationI18n(sec)
 }

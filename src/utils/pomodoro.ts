@@ -19,7 +19,7 @@ export type PomodoroState = 'idle' | 'running' | 'paused' | 'break'
 /** 休息的正交分类轴：短休息 / 长休息。不并入 PomodoroState，避免改动所有既有 state 分支 */
 export type BreakKind = 'short' | 'long'
 
-/** 派生视图相位。UI 只认这一个轴，冻结态对外表现为 paused，既有视觉分支自动走灰化 */
+/** 派生视图相位。UI 只认这一个轴，不直接读原始 state */
 export type UiPhase = 'idle' | 'focus' | 'paused' | 'short-break' | 'long-break'
 
 /**
@@ -27,14 +27,73 @@ export type UiPhase = 'idle' | 'focus' | 'paused' | 'short-break' | 'long-break'
  * 表盘据此在两次 tick 之间做帧级插值，指针速度与真实钟表一致。
  */
 export interface PomodoroTimeBasis {
-  /** 会话已过毫秒；暂停与离桌冻结时是各自的快照 */
+  /** 会话已过毫秒；暂停时是暂停瞬间的快照 */
   elapsedMs: number
-  /** 是否按墙钟推进：就绪、暂停、冻结都为 false */
+  /** 是否按墙钟推进：就绪、暂停都为 false */
   live: boolean
   /** 一整圈的毫秒数；休息阶段为休息总时长 */
   totalMs: number
   /** 正计时走秒环（一圈一分钟），倒计时与休息走整段进度 */
   sweep: boolean
+}
+
+/** 进度与走时基线计算的输入快照：把纯函数与 Vue ref 解耦，便于单测边界 */
+export interface PomodoroProgressInput {
+  state: PomodoroState
+  isBreakPending: boolean
+  breakTotalSeconds: number
+  breakRemainingSeconds: number
+  isStopwatch: boolean
+  elapsedSeconds: number
+  totalSeconds: number
+  targetMinutes: number
+}
+
+/** 墙钟类计算额外需要的锚点与采样时刻 */
+export interface PomodoroClockInput extends PomodoroProgressInput {
+  now: number
+  sessionStartTime: number
+  targetEndTime: number
+  pausedElapsedMs: number
+}
+
+/** 未冻结的归一化进度（0..1） */
+export function computeRawProgressFrom(input: PomodoroProgressInput): number {
+  if (input.state === 'break') {
+    if (input.isBreakPending) return 0
+    const total = input.breakTotalSeconds || 300
+    return Math.max(0, Math.min(1, 1 - input.breakRemainingSeconds / total))
+  }
+  if (input.isStopwatch) {
+    return (input.elapsedSeconds % 60) / 60
+  }
+  const total = input.totalSeconds || (input.targetMinutes * 60) || 1500
+  return Math.max(0, Math.min(1, input.elapsedSeconds / total))
+}
+
+/** 当前会话的墙钟已过毫秒，暂停取暂停瞬间的快照 */
+export function wallElapsedMsFrom(input: PomodoroClockInput): number {
+  if (input.state === 'idle') return 0
+  if (input.state === 'break') {
+    if (input.isBreakPending) return 0
+    const breakTotalMs = input.breakTotalSeconds * 1000
+    return Math.max(0, input.now - (input.targetEndTime - breakTotalMs))
+  }
+  if (input.state === 'paused') return input.pausedElapsedMs
+  return Math.max(0, input.now - input.sessionStartTime)
+}
+
+/** 现算一份走时基线：视图层读采样快照，本函数只负责数值口径 */
+export function computeTimeBasisFrom(input: PomodoroClockInput): PomodoroTimeBasis {
+  const sweep = input.isStopwatch && input.state !== 'break'
+  return {
+    elapsedMs: wallElapsedMsFrom(input),
+    live: input.state !== 'idle' && input.state !== 'paused' && !input.isBreakPending,
+    totalMs: input.state === 'break'
+      ? input.breakTotalSeconds * 1000
+      : input.totalSeconds * 1000,
+    sweep,
+  }
 }
 
 export class PomodoroManager {
@@ -58,13 +117,6 @@ export class PomodoroManager {
   public cycleCompleted = ref<number>(0)
   public breakKind = ref<BreakKind>('short')
   public isBreakPending = ref<boolean>(false)
-
-  // —— 离桌守卫 ——
-  // afkIdleSeconds 为「当前这一段」离桌时长，驱动"离开中"徽；
-  // sessionIdleAccumSec 为本会话累计，仅记录进 TimeLog.idleTime，不从有效时长中扣除
-  public afkFrozen = ref<boolean>(false)
-  public afkIdleSeconds = ref<number>(0)
-  public afkReturn = ref<{ idleSec: number, at: number } | null>(null)
 
   // —— 打断记录 ——
   public pendingNote = ref<string>('')
@@ -92,14 +144,6 @@ export class PomodoroManager {
   /** 暂停瞬间的已过毫秒：表盘指针与墙钟恢复都以它为基线，暂停时长不计入 */
   private pausedElapsedMs: number = 0
 
-  private sessionIdleAccumSec: number = 0
-  private afkFreezeProgress: number = 0
-  /** 冻结瞬间的已过毫秒，与进度快照同时取样 */
-  private afkFreezeElapsedMs: number = 0
-  private afkArmedAt: number = 0
-  /** 番茄启动后的宽容窗口：用户可能正在点按钮，且开始前若已闲置，IdleWatcher 的 lastActivity 已陈旧会误判 */
-  private static readonly AFK_GRACE_MS = 10_000
-
   constructor(plugin: TimeSpentPlugin) {
     this.plugin = plugin
     const defaultWork = this.plugin.settings?.pomodoroWorkMinutes || 25
@@ -119,14 +163,13 @@ export class PomodoroManager {
 
   /**
    * 派生视图相位
-   * 冻结时 state 仍为 'running'，但相位归为 'paused'，所有既有 state==='running' 的视觉分支自动灰化
    */
   public uiPhase = computed<UiPhase>(() => {
     const s = this.state.value
     if (s === 'idle') return 'idle'
     if (s === 'paused') return 'paused'
     if (s === 'break') return this.breakKind.value === 'long' ? 'long-break' : 'short-break'
-    return this.afkFrozen.value ? 'paused' : 'focus'
+    return 'focus'
   })
 
   /**
@@ -145,7 +188,7 @@ export class PomodoroManager {
     this.targetEndTime = this.sessionStartTime + minutes * 60 * 1000
     this.pausedElapsedMs = 0
     this.state.value = 'running'
-    this.armAfk()
+    this.resetSessionContext()
 
     this.timerId = setInterval(() => this.tick(), 500)
     this.sampleTimeBasis()
@@ -163,7 +206,7 @@ export class PomodoroManager {
     this.sessionStartTime = Date.now()
     this.pausedElapsedMs = 0
     this.state.value = 'running'
-    this.armAfk()
+    this.resetSessionContext()
 
     this.timerId = setInterval(() => this.tickStopwatch(), 500)
     this.sampleTimeBasis()
@@ -175,8 +218,6 @@ export class PomodoroManager {
    */
   public pause() {
     if (this.state.value === 'running') {
-      // 先收尾离桌累计，避免暂停期间继续累加
-      this.commitAfk()
       this.state.value = 'paused'
       this.pausedRemaining = this.remainingSeconds.value
       // 按 targetEndTime 取毫秒基线：tick 的 ceil 取整会让整数秒快半秒到一秒
@@ -206,8 +247,6 @@ export class PomodoroManager {
         this.targetEndTime = Date.now() + this.pausedRemaining * 1000
         this.timerId = setInterval(() => this.tick(), 500)
       }
-      this.afkArmedAt = Date.now()
-      this.afkFrozen.value = false
       this.sampleTimeBasis()
     }
   }
@@ -217,7 +256,6 @@ export class PomodoroManager {
    */
   public finishEarly() {
     if (this.state.value === 'running' || this.state.value === 'paused') {
-      this.commitAfk()
       const now = Date.now()
       const actualDuration = Math.max(1, Math.floor((now - this.sessionStartTime) / 1000))
       this.advanceCycle()
@@ -235,10 +273,6 @@ export class PomodoroManager {
       this.remainingSeconds.value = defaultWork * 60
       this.totalSeconds.value = defaultWork * 60
       this.elapsedSeconds.value = 0
-      this.afkFrozen.value = false
-      this.afkIdleSeconds.value = 0
-      this.afkReturn.value = null
-      this.sessionIdleAccumSec = 0
       this.pausedElapsedMs = 0
       this.sampleTimeBasis()
     }
@@ -326,30 +360,22 @@ export class PomodoroManager {
   }
 
   /**
-   * 关闭「欢迎回来」提示卡
-   */
-  public dismissAfkReturn() {
-    this.afkReturn.value = null
-  }
-
-  /**
-   * 未冻结的归一化进度，供冻结快照与视图层使用
+   * 未冻结的归一化进度，供视图层使用
    */
   public computeRawProgress(): number {
-    if (this.state.value === 'break') {
-      if (this.isBreakPending.value) return 0
-      const total = this.breakTotalSeconds.value || 300
-      return Math.max(0, Math.min(1, 1 - this.breakRemainingSeconds.value / total))
-    }
-    if (this.isStopwatch.value) {
-      return (this.elapsedSeconds.value % 60) / 60
-    }
-    const total = this.totalSeconds.value || (this.targetMinutes.value * 60) || 1500
-    return Math.max(0, Math.min(1, this.elapsedSeconds.value / total))
+    return computeRawProgressFrom({
+      state: this.state.value,
+      isBreakPending: this.isBreakPending.value,
+      breakTotalSeconds: this.breakTotalSeconds.value,
+      breakRemainingSeconds: this.breakRemainingSeconds.value,
+      isStopwatch: this.isStopwatch.value,
+      elapsedSeconds: this.elapsedSeconds.value,
+      totalSeconds: this.totalSeconds.value,
+      targetMinutes: this.targetMinutes.value,
+    })
   }
 
   private tick() {
-    this.probeAfk()
     const now = Date.now()
     const diff = Math.max(0, Math.ceil((this.targetEndTime - now) / 1000))
     this.remainingSeconds.value = diff
@@ -365,7 +391,6 @@ export class PomodoroManager {
   }
 
   private tickStopwatch() {
-    this.probeAfk()
     const now = Date.now()
     this.elapsedSeconds.value = Math.max(
       0,
@@ -387,7 +412,6 @@ export class PomodoroManager {
 
   private handleComplete() {
     this.stopTimer()
-    this.commitAfk()
     const duration = this.targetMinutes.value * 60
     this.advanceCycle()
     this.recordPomodoroSession(duration, false)
@@ -442,8 +466,6 @@ export class PomodoroManager {
     this.breakRemainingSeconds.value = breakMin * 60
     this.state.value = 'break'
     this.isBreakPending.value = true
-    this.afkFrozen.value = false
-    this.afkIdleSeconds.value = 0
     this.sampleTimeBasis()
     Logger.log(`Pomodoro break prepared (waiting for manual start): ${breakMin}m`)
   }
@@ -464,16 +486,8 @@ export class PomodoroManager {
   }
 
   /**
-   * 推进一轮计数，满轮则进入长休息，否则进入短休息
+   * 推进一轮计数
    */
-  private enterBreak() {
-    if (this.cycleCompleted.value >= this.cycleSize.value) {
-      this.startLongBreak()
-    } else {
-      this.startBreak()
-    }
-  }
-
   private advanceCycle() {
     this.cycleCompleted.value += 1
   }
@@ -486,69 +500,19 @@ export class PomodoroManager {
     this.sessionStartTime = Date.now()
     this.targetEndTime = this.sessionStartTime + breakMin * 60 * 1000
     this.state.value = 'break'
-    this.afkFrozen.value = false
-    this.afkIdleSeconds.value = 0
 
     this.timerId = setInterval(() => this.tickBreak(), 500)
     this.sampleTimeBasis()
   }
 
   /**
-   * 布防离桌守卫：重置本会话的所有离桌与打断上下文
+   * 重置本会话的打断备注与完成仪式上下文（会话启动与整体重置共用）
    */
-  private armAfk() {
-    this.afkFrozen.value = false
-    this.afkIdleSeconds.value = 0
-    this.afkReturn.value = null
-    this.sessionIdleAccumSec = 0
+  private resetSessionContext() {
     this.sessionNotes.value = []
     this.pendingNote.value = ''
     this.lastCompletion.value = null
     this.lastRecord.value = null
-    this.afkArmedAt = Date.now()
-  }
-
-  /**
-   * 离桌探测。在既有 500ms tick 内轮询，不新增定时器、不改 IdleWatcher、不改计时机制。
-   * 冻结仅影响表现层：墙钟计时继续跑，保证休眠恢复对齐与 targetEndTime 稳定。
-   */
-  private probeAfk() {
-    // 离桌守卫已去除
-  }
-
-    private commitAfk() {
-    if (this.afkFrozen.value) {
-      this.sessionIdleAccumSec += this.afkIdleSeconds.value
-      const sec = this.afkIdleSeconds.value
-      this.afkFrozen.value = false
-      if (sec > 0 && this.state.value === 'running') {
-        this.afkReturn.value = {
-          idleSec: sec,
-          at: Date.now(),
-        }
-      }
-    }
-  }
-
-  /**
-   * 冻结瞬间的进度快照，供表现层原地凝滞
-   */
-  public getFrozenProgress(): number {
-    return this.afkFreezeProgress
-  }
-
-  /**
-   * 当前会话的墙钟已过毫秒，暂停与冻结取各自快照
-   */
-  private wallElapsedMs(): number {
-    if (this.state.value === 'idle') return 0
-    if (this.state.value === 'break') {
-      if (this.isBreakPending.value) return 0
-      const breakTotalMs = this.breakTotalSeconds.value * 1000
-      return Math.max(0, Date.now() - (this.targetEndTime - breakTotalMs))
-    }
-    if (this.state.value === 'paused') return this.pausedElapsedMs
-    return Math.max(0, Date.now() - this.sessionStartTime)
   }
 
   /**
@@ -575,27 +539,20 @@ export class PomodoroManager {
   }
 
   private computeTimeBasis(): PomodoroTimeBasis {
-    const sweep = this.isStopwatch.value && this.state.value !== 'break'
-    if (this.afkFrozen.value) {
-      // 冻结：表盘与数字层一起停在离桌瞬间
-      return {
-        elapsedMs: this.afkFreezeElapsedMs,
-        live: false,
-        totalMs: this.totalMs(),
-        sweep,
-      }
-    }
-    return {
-      elapsedMs: this.wallElapsedMs(),
-      live: this.state.value !== 'idle' && this.state.value !== 'paused' && !this.isBreakPending.value,
-      totalMs: this.totalMs(),
-      sweep,
-    }
-  }
-
-  private totalMs(): number {
-    if (this.state.value === 'break') return this.breakTotalSeconds.value * 1000
-    return this.totalSeconds.value * 1000
+    return computeTimeBasisFrom({
+      state: this.state.value,
+      isBreakPending: this.isBreakPending.value,
+      breakTotalSeconds: this.breakTotalSeconds.value,
+      breakRemainingSeconds: this.breakRemainingSeconds.value,
+      isStopwatch: this.isStopwatch.value,
+      elapsedSeconds: this.elapsedSeconds.value,
+      totalSeconds: this.totalSeconds.value,
+      targetMinutes: this.targetMinutes.value,
+      now: Date.now(),
+      sessionStartTime: this.sessionStartTime,
+      targetEndTime: this.targetEndTime,
+      pausedElapsedMs: this.pausedElapsedMs,
+    })
   }
 
   /**
@@ -627,8 +584,8 @@ export class PomodoroManager {
       startTime: this.sessionStartTime,
       endTime: Date.now(),
       duration: durationSec,
-      // 离桌守卫只做提示与记录：完整墙钟时长仍计入有效专注，idleTime 仅作留痕
-      idleTime: this.sessionIdleAccumSec,
+      // 番茄钟按完整墙钟时长计入有效专注，不做闲置扣除，idleTime 恒为 0 仅作留痕
+      idleTime: 0,
       type: 'pomodoro',
       isPomodoro: true,
       pomodoroTargetMin: this.isStopwatch.value
@@ -682,14 +639,7 @@ export class PomodoroManager {
     this.breakRemainingSeconds.value = defaultBreak
     this.breakTotalSeconds.value = defaultBreak
 
-    this.afkFrozen.value = false
-    this.afkIdleSeconds.value = 0
-    this.afkReturn.value = null
-    this.sessionIdleAccumSec = 0
-    this.sessionNotes.value = []
-    this.pendingNote.value = ''
-    this.lastCompletion.value = null
-    this.lastRecord.value = null
+    this.resetSessionContext()
     this.pausedElapsedMs = 0
     this.sampleTimeBasis()
   }

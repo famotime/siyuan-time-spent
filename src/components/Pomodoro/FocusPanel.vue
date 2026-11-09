@@ -80,10 +80,9 @@
           <PomodoroStage
             :form="activeForm"
             :ui-phase="view.uiPhase.value"
-            :progress="view.progress.value"
+            :progress="view.rawProgress.value"
             :display-text="view.displayText.value"
             :subtitle="view.subtitle.value"
-            :frozen="view.isFrozen.value"
             :intensity="intensity"
             :breathing="isBreathing"
             :is-stopwatch="
@@ -138,9 +137,6 @@
             "
             ref="runningPanel"
             :state="view.state.value"
-            :frozen="view.isFrozen.value"
-            :afk-idle-seconds="view.afkIdleSeconds.value"
-            :afk-return="view.afkReturn.value"
             :confirming-discard="confirmingDiscard"
             @pause="$emit('pause')"
             @resume="$emit('resume')"
@@ -149,7 +145,6 @@
             @update:confirmingDiscard="
               $emit('update:confirmingDiscard', $event)
             "
-            @dismissAfk="$emit('dismissAfk')"
           />
           <BreakPanel
             v-else
@@ -175,7 +170,7 @@
                 :long-break-next="
                   view.cycleCompleted.value >= view.cycleSize.value
                 "
-                :active="view.state.value === 'running' && !view.isFrozen.value"
+                :active="view.state.value === 'running'"
               />
             </div>
             <div
@@ -288,7 +283,6 @@ const emit = defineEmits<{
   (e: 'update:noteDraft', value: string): void
   (e: 'saveNote'): void
   (e: 'skipNote'): void
-  (e: 'dismissAfk'): void
   (e: 'startBreak'): void
   (e: 'skipBreak'): void
   (e: 'extendBreak', minutes: number): void
@@ -577,12 +571,6 @@ defineExpose({
 }
 .sy-pomo-card[data-pomo-phase='long-break'] {
   --st-pomo-accent: var(--st-pomo-longbreak-text, var(--b3-theme-primary));
-}
-.sy-pomo-card[data-pomo-phase='frozen'] {
-  --st-pomo-accent: var(
-    --st-pomo-frozen-text,
-    var(--st-pomo-muted, var(--b3-theme-on-surface))
-  );
 }
 .pomo-document {
   display: flex;

@@ -155,11 +155,6 @@ body[data-theme-mode="dark"],
   --st-pomo-longbreak-bg: rgba(6, 182, 212, 0.12);
   --st-pomo-longbreak-border: rgba(6, 182, 212, 0.35);
 
-  /* 凝滞态（离桌冻结，去饱和）*/
-  --st-pomo-frozen-text: #94a3b8;
-  --st-pomo-frozen-bg: rgba(148, 163, 184, 0.14);
-  --st-pomo-frozen-border: rgba(148, 163, 184, 0.32);
-
   /* 呼吸引导：4s 吸气 + 4s 屏息 + 6s 呼气 */
   --st-pomo-breath-period: 14s;
 
@@ -167,7 +162,7 @@ body[data-theme-mode="dark"],
   --st-pomo-capsule-pulse-period: 1.6s;
 }
 
-/* 亮色主题校准：长休息与凝滞态文字对比度 >= 4.5:1 */
+/* 亮色主题校准：长休息文字对比度 >= 4.5:1 */
 :root[data-theme-mode="light"],
 html[data-theme-mode="light"],
 body[data-theme-mode="light"],
@@ -176,10 +171,6 @@ body[data-theme-mode="light"],
   --st-pomo-longbreak-text: #0e7490;
   --st-pomo-longbreak-bg: rgba(14, 116, 144, 0.08);
   --st-pomo-longbreak-border: rgba(14, 116, 144, 0.28);
-
-  --st-pomo-frozen-text: #475569;
-  --st-pomo-frozen-bg: rgba(71, 85, 105, 0.08);
-  --st-pomo-frozen-border: rgba(71, 85, 105, 0.26);
 }
 
 :root[data-theme-mode="dark"],
@@ -190,10 +181,6 @@ body[data-theme-mode="dark"],
   --st-pomo-longbreak-text: #22d3ee;
   --st-pomo-longbreak-bg: rgba(34, 211, 238, 0.14);
   --st-pomo-longbreak-border: rgba(34, 211, 238, 0.35);
-
-  --st-pomo-frozen-text: #94a3b8;
-  --st-pomo-frozen-bg: rgba(148, 163, 184, 0.14);
-  --st-pomo-frozen-border: rgba(148, 163, 184, 0.32);
 }
 
 /* ---- 番茄钟专属关键帧（全局定义，便于 reduced-motion 统一关闭）---- */

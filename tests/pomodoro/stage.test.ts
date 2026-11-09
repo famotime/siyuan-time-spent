@@ -16,7 +16,6 @@ const props = {
   progress: 0.5,
   displayText: '12:30',
   subtitle: '专注',
-  frozen: false,
   intensity: 'calm',
   isStopwatch: false,
 }
