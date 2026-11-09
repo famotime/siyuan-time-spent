@@ -268,7 +268,7 @@
   "pomodoroIncrease": "增加 5 分钟",
   "pomodoroBreakTitle": "休息时间",
   "pomodoroBreakMsg": "恭喜完成一段深度专注！放松一下眼睛和肩颈吧。",
-  "pomodoroStartBreak": "开始小憩",
+  "pomodoroStartBreak": "开始休息",
   "pomodoroSkipBreak": "跳过休息",
   "pomodoroInBreak": "休息中",
   "pomodoroDiscardConfirmTitle": "确定放弃本次专注？",
@@ -391,7 +391,6 @@
   "settingPomodoroWheelDesc": "展开自定义时长后，在数字区域滚动，以 1 分钟为步进微调；其他区域正常滚动",
   "settingPomodoroAutoStartBreakTitle": "专注完成自动开始休息",
   "settingPomodoroAutoStartBreakDesc": "开启后倒计时结束直接开始休息倒计时；关闭时播放提示音并进入准备界面，由您主动点击「开始休息」",
-  "pomodoroStartBreak": "开始休息",
   "pomodoroBreakPendingSubtitle": "专注达成，准备休息",
   "pomodoroCelebrationTitle": "🎉 专注达成！",
   "pomodoroCelebrationSubtitle": "太棒了，完成了一段高质量专注",
@@ -427,7 +426,6 @@
   "pomodoroRestLongHint": "这一轮辛苦了。起身走走，慢慢恢复。",
   "pomodoroEndBreak": "结束休息",
   "pomodoroExtendBreak": "延长 5 分钟",
-  "pomodoroBreathCoachTitle": "跟着光环呼吸",
   "pomodoroBreathStop": "停止呼吸",
   "pomodoroBreathStatic": "慢慢吸气，再缓缓呼气。",
   "pomodoroSessionComplete": "本次专注已结束",
@@ -466,9 +464,11 @@
   "pomodoroPin": "置顶显示",
   "pomodoroUnpin": "取消置顶",
   "settingEnableTopBarPomodoroTitle": "顶栏番茄钟快捷图标",
-  "settingEnableTopBarPomodoroDesc": "在思源笔记顶部工具栏显示独立的专注番茄钟快捷启动图标",
+  "settingEnableTopBarPomodoroDesc": "在思源笔记顶部工具栏显示独立的专注番茄钟快捷启动图标（默认关闭）",
   "settingPomodoroMiniAlwaysOnTopTitle": "极简小窗默认置顶",
   "settingPomodoroMiniAlwaysOnTopDesc": "开启后，番茄钟迷你小窗将默认悬浮置顶在屏幕最前端",
   "pomodoroDragHint": "按住拖动位置",
-  "loadDataFailed": "加载数据失败，请重试"
+  "loadDataFailed": "加载数据失败，请重试",
+  "settingEnableStatusBarTimerTitle": "状态栏专注胶囊",
+  "settingEnableStatusBarTimerDesc": "在思源笔记右下角状态栏常驻显示极简专注胶囊（默认开启）"
 }

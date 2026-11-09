@@ -28,7 +28,7 @@ export class MiniWindowManager {
   constructor(plugin: TimeSpentPlugin) {
     this.plugin = plugin;
     this.isElectron = !!plugin.isElectron;
-    this.alwaysOnTop = plugin.settings?.pomodoroMiniAlwaysOnTop !== false;
+    this.alwaysOnTop = true;
     this.initChannel();
     this.initThemeObserver();
   }
@@ -237,8 +237,6 @@ export class MiniWindowManager {
 
   public setAlwaysOnTop(val: boolean) {
     this.alwaysOnTop = val;
-    this.plugin.settings.pomodoroMiniAlwaysOnTop = val;
-    void this.plugin.saveSettings();
 
     if (this.electronWindow && !this.electronWindow.isDestroyed()) {
       try {

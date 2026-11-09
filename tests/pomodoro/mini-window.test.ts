@@ -97,7 +97,7 @@ describe('MiniWindowManager lifecycle and synchronization', () => {
       name: 'siyuan-time-spent',
       isElectron: false,
       settings: {
-        pomodoroMiniAlwaysOnTop: true,
+        
         pomodoroMiniPosition: { x: 200, y: 150 },
       },
       saveSettings: vi.fn().mockResolvedValue(undefined),
@@ -125,7 +125,7 @@ describe('MiniWindowManager lifecycle and synchronization', () => {
     // Toggle pin
     manager.setAlwaysOnTop(false);
     expect(manager.alwaysOnTop).toBe(false);
-    expect(mockPlugin.settings.pomodoroMiniAlwaysOnTop).toBe(false);
+    // 不再持久化写回全局设置项
 
     manager.hide();
     expect(manager.isOpen).toBe(false);

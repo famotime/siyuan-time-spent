@@ -408,12 +408,7 @@ export class PomodoroManager {
       cycleDone: this.cycleCompleted.value >= this.cycleSize.value,
     }
 
-    const autoStart = this.plugin.settings?.pomodoroAutoStartBreak === true
-    if (autoStart) {
-      this.enterBreak()
-    } else {
-      this.prepareBreak()
-    }
+    this.prepareBreak()
   }
 
   private handleBreakComplete() {
@@ -518,42 +513,10 @@ export class PomodoroManager {
    * 冻结仅影响表现层：墙钟计时继续跑，保证休眠恢复对齐与 targetEndTime 稳定。
    */
   private probeAfk() {
-    if (this.plugin.settings?.pomodoroAfkGuardian === false) return
-    if (this.state.value !== 'running') return
-    if (Date.now() - this.afkArmedAt < PomodoroManager.AFK_GRACE_MS) return
-
-    const watcher = this.plugin.timeTracker?.getIdleWatcher?.()
-    if (!watcher) return
-    const idle = watcher.getIsIdle()
-
-    if (idle && !this.afkFrozen.value) {
-      // 刚跨过闲置阈值：冻结表现层，快照进度
-      this.afkFrozen.value = true
-      this.afkFreezeProgress = this.computeRawProgress()
-      this.afkFreezeElapsedMs = this.wallElapsedMs()
-      this.afkIdleSeconds.value = 0
-      this.afkReturn.value = null
-    } else if (idle && this.afkFrozen.value) {
-      this.afkIdleSeconds.value = watcher.getOngoingIdleDurationSec()
-    } else if (!idle && this.afkFrozen.value) {
-      // 归来：结算本段离桌
-      this.afkFrozen.value = false
-      const sec = this.afkIdleSeconds.value
-      this.sessionIdleAccumSec += sec
-      this.afkReturn.value = sec > 0
-        ? {
-            idleSec: sec,
-            at: Date.now(),
-          }
-        : null
-    }
-    this.sampleTimeBasis()
+    // 离桌守卫已去除
   }
 
-  /**
-   * 把当前这段离桌累计进会话总量（暂停、提前完成、自然结束时调用）
-   */
-  private commitAfk() {
+    private commitAfk() {
     if (this.afkFrozen.value) {
       this.sessionIdleAccumSec += this.afkIdleSeconds.value
       const sec = this.afkIdleSeconds.value

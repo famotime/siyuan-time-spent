@@ -195,7 +195,7 @@ describe('manager save state without timing changes', () => {
         ...DEFAULT_SETTINGS,
         pomodoroSound: false,
         pomodoroNotification: false,
-        pomodoroAfkGuardian: false,
+        
         ...customSettings,
       },
       timeTracker: {
@@ -233,7 +233,7 @@ describe('manager save state without timing changes', () => {
   })
   it('prepares break without auto-ticking when pomodoroAutoStartBreak is false', () => {
     const save = vi.fn().mockResolvedValue(undefined)
-    const timer = manager(save, { pomodoroAutoStartBreak: false })
+    const timer = manager(save, {})
     timer.start(25)
     vi.advanceTimersByTime(25 * 60 * 1000)
     expect(timer.state.value).toBe('break')
@@ -247,15 +247,15 @@ describe('manager save state without timing changes', () => {
     vi.advanceTimersByTime(1000)
     expect(timer.breakRemainingSeconds.value).toBeLessThan(5 * 60)
   })
-  it('automatically starts break when pomodoroAutoStartBreak is true', () => {
+  it('always prepares break pending user start on completion', () => {
     const save = vi.fn().mockResolvedValue(undefined)
-    const timer = manager(save, { pomodoroAutoStartBreak: true })
+    const timer = manager(save)
     timer.start(25)
     vi.advanceTimersByTime(25 * 60 * 1000)
     expect(timer.state.value).toBe('break')
+    expect(timer.isBreakPending.value).toBe(true)
+    timer.startBreakCountdown()
     expect(timer.isBreakPending.value).toBe(false)
-    vi.advanceTimersByTime(1000)
-    expect(timer.breakRemainingSeconds.value).toBeLessThan(5 * 60)
   })
   it('keeps a late success from taking over a new session', async () => {
     const pending = deferred<void>()

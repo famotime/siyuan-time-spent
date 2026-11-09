@@ -367,7 +367,7 @@
   "pomodoroBreathInhale": "Inhale 4s",
   "pomodoroBreathHold": "Hold 4s",
   "pomodoroBreathExhale": "Exhale 6s",
-  "pomodoroBreathCoachTitle": "Breathe with the glow",
+  "pomodoroBreathCoachTitle": "Breathe with aura",
   "pomodoroStopwatchTag": "(stopwatch)",
   "pomodoroNoteAchieved": "Pomodoro achieved",
   "pomodoroNoteEarlyFinish": "Focus sprint (ended early)",
@@ -391,7 +391,6 @@
   "settingPomodoroWheelDesc": "In custom duration, scroll over the number field to adjust one minute at a time. Other areas scroll normally.",
   "settingPomodoroAutoStartBreakTitle": "Auto-Start Breaks",
   "settingPomodoroAutoStartBreakDesc": "When enabled, break countdown starts automatically. When disabled, chime plays and waits for you to click 'Start Break'.",
-  "pomodoroStartBreak": "Start Break",
   "pomodoroBreakPendingSubtitle": "Focus complete, ready for break",
   "pomodoroCelebrationTitle": "🎉 Focus Achieved!",
   "pomodoroCelebrationSubtitle": "Awesome, you completed a great focus session",
@@ -427,7 +426,6 @@
   "pomodoroRestLongHint": "A full cycle, well spent. Stand up and take your time.",
   "pomodoroEndBreak": "End break",
   "pomodoroExtendBreak": "Add 5 minutes",
-  "pomodoroBreathCoachTitle": "Breathe with aura",
   "pomodoroBreathStop": "Stop breathing",
   "pomodoroBreathStatic": "Breathe in slowly, then gently breathe out.",
   "pomodoroSessionComplete": "Session finished",
@@ -466,9 +464,11 @@
   "pomodoroPin": "Always on top",
   "pomodoroUnpin": "Unpin from top",
   "settingEnableTopBarPomodoroTitle": "Top bar Pomodoro icon",
-  "settingEnableTopBarPomodoroDesc": "Show standalone Pomodoro icon on SiYuan top bar",
+  "settingEnableTopBarPomodoroDesc": "Display an independent Pomodoro timer shortcut icon on the top bar (disabled by default)",
   "settingPomodoroMiniAlwaysOnTopTitle": "Mini window always on top",
   "settingPomodoroMiniAlwaysOnTopDesc": "When enabled, Pomodoro mini window floats on top of other windows by default",
   "pomodoroDragHint": "Drag to reposition",
-  "loadDataFailed": "Failed to load data, please try again"
+  "loadDataFailed": "Failed to load data, please try again",
+  "settingEnableStatusBarTimerTitle": "Status Bar Timer Capsule",
+  "settingEnableStatusBarTimerDesc": "Show minimalist focus timer capsule in the status bar at bottom-right (enabled by default)"
 }

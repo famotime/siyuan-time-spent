@@ -113,12 +113,10 @@ const {
   intensity,
   reduced,
 } = useReducedMotion(settings)
-const smartEnabled = computed(() => settings()?.pomodoroSmartDuration !== false)
-const interruptionEnabled = computed(
-  () => settings()?.pomodoroInterruptionLog !== false,
-)
-const wheelEnabled = computed(() => settings()?.pomodoroWheelAdjust !== false)
-const shortcutEnabled = computed(() => settings()?.pomodoroShortcut !== false)
+const smartEnabled = computed(() => false)
+const interruptionEnabled = computed(() => false)
+const wheelEnabled = computed(() => true)
+const shortcutEnabled = computed(() => true)
 const view = usePomodoroPresenter(
   props.pomodoro,
   props.plugin,
@@ -318,7 +316,7 @@ watch(
     }
     completionVisible.value =
       record.status === 'error'
-      || settings()?.pomodoroAchievementMoment !== false
+      || true
     if (!completionVisible.value) return
     const message = t(
       record.status === 'error'

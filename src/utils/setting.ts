@@ -528,6 +528,39 @@ export class SettingManager {
       },
     });
 
+    // 长休息时长（分钟，与短休息时长相邻）
+    this.setting.addItem({
+      title: t("settingPomodoroLongBreakTitle"),
+      description: t("settingPomodoroLongBreakDesc"),
+      createActionElement: () => this.buildNumberSetting(
+        "pomodoroLongBreakMinutes",
+        settings.pomodoroLongBreakMinutes ?? 15,
+        5,
+        60,
+        settings,
+        async (val) => {
+          settings.pomodoroLongBreakMinutes = val;
+        },
+      ),
+    });
+
+    // 一轮番茄数（触发长休息轮次）
+    this.setting.addItem({
+      title: t("settingPomodoroCycleSizeTitle"),
+      description: t("settingPomodoroCycleSizeDesc"),
+      createActionElement: () => this.buildNumberSetting(
+        "pomodoroCycleSize",
+        settings.pomodoroCycleSize ?? 4,
+        2,
+        8,
+        settings,
+        async (val) => {
+          settings.pomodoroCycleSize = val;
+          this.plugin.pomodoroManager?.setCycleSize(val);
+        },
+      ),
+    });
+
     // 和弦音效开关
     this.setting.addItem({
       title: t("settingPomodoroSoundTitle"),
@@ -564,145 +597,28 @@ export class SettingManager {
       },
     });
 
-    // ================= 1.6 - 1.13 番茄钟心流体验扩展项 =================
-    // 1.6 一轮番茄数
+    // 状态栏专注计时胶囊开关项
     this.setting.addItem({
-      title: t("settingPomodoroCycleSizeTitle"),
-      description: t("settingPomodoroCycleSizeDesc"),
-      createActionElement: () => this.buildNumberSetting(
-        "pomodoroCycleSize",
-        settings.pomodoroCycleSize ?? 4,
-        2,
-        8,
-        settings,
-        async (val) => {
-          settings.pomodoroCycleSize = val;
-          this.plugin.pomodoroManager?.setCycleSize(val);
-        },
-      ),
-    });
-
-    // 1.7 长休息时长
-    this.setting.addItem({
-      title: t("settingPomodoroLongBreakTitle"),
-      description: t("settingPomodoroLongBreakDesc"),
-      createActionElement: () => this.buildNumberSetting(
-        "pomodoroLongBreakMinutes",
-        settings.pomodoroLongBreakMinutes ?? 15,
-        5,
-        60,
-        settings,
-        async (val) => {
-          settings.pomodoroLongBreakMinutes = val;
-        },
-      ),
-    });
-
-    // 1.8 离桌守卫
-    this.setting.addItem({
-      title: t("settingPomodoroAfkGuardianTitle"),
-      description: t("settingPomodoroAfkGuardianDesc"),
+      title: t("settingEnableStatusBarTimerTitle"),
+      description: t("settingEnableStatusBarTimerDesc"),
       createActionElement: () => this.buildSwitchSetting(
-        "pomodoroAfkGuardian",
-        settings.pomodoroAfkGuardian ?? true,
+        "enableStatusBarTimer",
+        settings.enableStatusBarTimer !== false,
         settings,
         async (val) => {
-          settings.pomodoroAfkGuardian = val;
+          settings.enableStatusBarTimer = val;
+          this.plugin.initStatusBarTimer();
         },
       ),
     });
 
-    // 1.9 打断记录
-    this.setting.addItem({
-      title: t("settingPomodoroInterruptionTitle"),
-      description: t("settingPomodoroInterruptionDesc"),
-      createActionElement: () => this.buildSwitchSetting(
-        "pomodoroInterruptionLog",
-        settings.pomodoroInterruptionLog ?? true,
-        settings,
-        async (val) => {
-          settings.pomodoroInterruptionLog = val;
-        },
-      ),
-    });
-
-    // 1.10 智能时长推荐
-    this.setting.addItem({
-      title: t("settingPomodoroSmartDurationTitle"),
-      description: t("settingPomodoroSmartDurationDesc"),
-      createActionElement: () => this.buildSwitchSetting(
-        "pomodoroSmartDuration",
-        settings.pomodoroSmartDuration ?? true,
-        settings,
-        async (val) => {
-          settings.pomodoroSmartDuration = val;
-        },
-      ),
-    });
-
-    // 1.11 达成微时刻
-    this.setting.addItem({
-      title: t("settingPomodoroAchievementTitle"),
-      description: t("settingPomodoroAchievementDesc"),
-      createActionElement: () => this.buildSwitchSetting(
-        "pomodoroAchievementMoment",
-        settings.pomodoroAchievementMoment ?? true,
-        settings,
-        async (val) => {
-          settings.pomodoroAchievementMoment = val;
-        },
-      ),
-    });
-
-    // 1.12 键盘快捷键
-    this.setting.addItem({
-      title: t("settingPomodoroShortcutTitle"),
-      description: t("settingPomodoroShortcutDesc"),
-      createActionElement: () => this.buildSwitchSetting(
-        "pomodoroShortcut",
-        settings.pomodoroShortcut ?? true,
-        settings,
-        async (val) => {
-          settings.pomodoroShortcut = val;
-        },
-      ),
-    });
-
-    // 1.13 表盘滚轮微调
-    this.setting.addItem({
-      title: t("settingPomodoroWheelTitle"),
-      description: t("settingPomodoroWheelDesc"),
-      createActionElement: () => this.buildSwitchSetting(
-        "pomodoroWheelAdjust",
-        settings.pomodoroWheelAdjust ?? true,
-        settings,
-        async (val) => {
-          settings.pomodoroWheelAdjust = val;
-        },
-      ),
-    });
-
-    // 1.14 专注完成自动开始休息
-    this.setting.addItem({
-      title: t("settingPomodoroAutoStartBreakTitle"),
-      description: t("settingPomodoroAutoStartBreakDesc"),
-      createActionElement: () => this.buildSwitchSetting(
-        "pomodoroAutoStartBreak",
-        settings.pomodoroAutoStartBreak ?? false,
-        settings,
-        async (val) => {
-          settings.pomodoroAutoStartBreak = val;
-        },
-      ),
-    });
-
-    // 1.15 顶栏番茄钟快捷图标
+    // 顶栏番茄钟快捷图标开关项（默认关闭）
     this.setting.addItem({
       title: t("settingEnableTopBarPomodoroTitle"),
       description: t("settingEnableTopBarPomodoroDesc"),
       createActionElement: () => this.buildSwitchSetting(
         "enableTopBarPomodoro",
-        settings.enableTopBarPomodoro ?? true,
+        settings.enableTopBarPomodoro === true,
         settings,
         async (val) => {
           settings.enableTopBarPomodoro = val;
@@ -710,23 +626,6 @@ export class SettingManager {
             this.plugin.initTopBarPomodoro();
           } else {
             this.plugin.removeTopBarPomodoro();
-          }
-        },
-      ),
-    });
-
-    // 1.16 极简小窗默认置顶
-    this.setting.addItem({
-      title: t("settingPomodoroMiniAlwaysOnTopTitle"),
-      description: t("settingPomodoroMiniAlwaysOnTopDesc"),
-      createActionElement: () => this.buildSwitchSetting(
-        "pomodoroMiniAlwaysOnTop",
-        settings.pomodoroMiniAlwaysOnTop ?? true,
-        settings,
-        async (val) => {
-          settings.pomodoroMiniAlwaysOnTop = val;
-          if (this.plugin.miniWindowManager) {
-            this.plugin.miniWindowManager.alwaysOnTop = val;
           }
         },
       ),
@@ -1037,24 +936,16 @@ export class SettingManager {
         id: "pomodoro",
         title: t("settingsGroupPomodoro"),
         keys: [
-          "enableStatusBarTimer",
-          "enableTopBarPomodoro",
           "pomodoroThemeStyle",
           "pomodoroAnimationIntensity",
           "pomodoroWorkMinutes",
           "pomodoroBreakMinutes",
+          "pomodoroLongBreakMinutes",
+          "pomodoroCycleSize",
           "pomodoroSound",
           "pomodoroNotification",
-          "pomodoroCycleSize",
-          "pomodoroLongBreakMinutes",
-          "pomodoroAfkGuardian",
-          "pomodoroInterruptionLog",
-          "pomodoroSmartDuration",
-          "pomodoroAchievementMoment",
-          "pomodoroShortcut",
-          "pomodoroWheelAdjust",
-          "pomodoroAutoStartBreak",
-          "pomodoroMiniAlwaysOnTop",
+          "enableStatusBarTimer",
+          "enableTopBarPomodoro",
         ],
         open: true,
       },
@@ -1112,24 +1003,16 @@ export class SettingManager {
       enableDailyNoteArchiving: t("settingEnableDailyNoteDesc"),
 
       // 番茄钟双模引擎设置
-      enableStatusBarTimer: t("settingEnableStatusBarTimerDesc"),
-      enableTopBarPomodoro: t("settingEnableTopBarPomodoroDesc"),
       pomodoroThemeStyle: t("settingPomodoroThemeStyleDesc"),
       pomodoroAnimationIntensity: t("settingPomodoroAnimationDesc"),
       pomodoroWorkMinutes: t("settingPomodoroWorkMinutesDesc"),
       pomodoroBreakMinutes: t("settingPomodoroBreakMinutesDesc"),
+      pomodoroLongBreakMinutes: t("settingPomodoroLongBreakDesc"),
+      pomodoroCycleSize: t("settingPomodoroCycleSizeDesc"),
       pomodoroSound: t("settingPomodoroSoundDesc"),
       pomodoroNotification: t("settingPomodoroNotificationDesc"),
-      pomodoroCycleSize: t("settingPomodoroCycleSizeDesc"),
-      pomodoroLongBreakMinutes: t("settingPomodoroLongBreakMinutesDesc"),
-      pomodoroAfkGuardian: t("settingPomodoroAfkGuardianDesc"),
-      pomodoroInterruptionLog: t("settingPomodoroInterruptionLogDesc"),
-      pomodoroSmartDuration: t("settingPomodoroSmartDurationDesc"),
-      pomodoroAchievementMoment: t("settingPomodoroAchievementMomentDesc"),
-      pomodoroShortcut: t("settingPomodoroShortcutDesc"),
-      pomodoroWheelAdjust: t("settingPomodoroWheelAdjustDesc"),
-      pomodoroAutoStartBreak: t("settingPomodoroAutoStartBreakDesc"),
-      pomodoroMiniAlwaysOnTop: t("settingPomodoroMiniAlwaysOnTopDesc"),
+      enableStatusBarTimer: t("settingEnableStatusBarTimerDesc"),
+      enableTopBarPomodoro: t("settingEnableTopBarPomodoroDesc"),
 
       // AI 服务设置
       aiProvider: t("settingsAiProviderDescription"),
