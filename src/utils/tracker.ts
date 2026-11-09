@@ -15,6 +15,13 @@ export class TimeTracker {
     private currentSessionStart: number = 0;
     private currentSessionIdleTime: number = 0;
 
+    // 缓存绑定后的处理器引用，保证 start() 注册与 stop() 注销使用同一实例
+    private readonly boundSwitchProtyle: (event: any) => void = this.handleSwitchProtyle.bind(this);
+    private readonly boundWindowFocus: () => void = this.handleWindowFocus.bind(this);
+    private readonly boundWindowBlur: () => void = this.handleWindowBlur.bind(this);
+    private readonly boundVisibilityChange: () => void = this.handleVisibilityChange.bind(this);
+    private readonly boundPageHide: () => void = this.handlePageHide.bind(this);
+
     constructor(plugin: Plugin, storageManager: StorageManager, idleThresholdSeconds = 300, minBrowseThresholdSeconds = 5, strictWindowFocus = false) {
         this.plugin = plugin;
         this.storageManager = storageManager;
@@ -47,17 +54,17 @@ export class TimeTracker {
 
     public start() {
         this.idleWatcher.start();
-        
+
         // Listen to document switch events
-        this.plugin.eventBus.on('switch-protyle', this.handleSwitchProtyle.bind(this));
-        
+        this.plugin.eventBus.on('switch-protyle', this.boundSwitchProtyle);
+
         // Optional: you can listen to focus/blur of the window
-        window.addEventListener('focus', this.handleWindowFocus.bind(this));
-        window.addEventListener('blur', this.handleWindowBlur.bind(this));
+        window.addEventListener('focus', this.boundWindowFocus);
+        window.addEventListener('blur', this.boundWindowBlur);
 
         // 监听可见性变化与挂起，防止移动端切后台或系统休眠导致当前会话丢失
-        document.addEventListener('visibilitychange', this.handleVisibilityChange.bind(this));
-        window.addEventListener('pagehide', this.handlePageHide.bind(this));
+        document.addEventListener('visibilitychange', this.boundVisibilityChange);
+        window.addEventListener('pagehide', this.boundPageHide);
 
         // 探测思源启动时默认已打开的文档，避免首篇文档未切换前漏记
         setTimeout(() => {
@@ -110,12 +117,12 @@ export class TimeTracker {
 
     public stop() {
         this.idleWatcher.stop();
-        this.plugin.eventBus.off('switch-protyle', this.handleSwitchProtyle.bind(this));
-        window.removeEventListener('focus', this.handleWindowFocus.bind(this));
-        window.removeEventListener('blur', this.handleWindowBlur.bind(this));
-        document.removeEventListener('visibilitychange', this.handleVisibilityChange.bind(this));
-        window.removeEventListener('pagehide', this.handlePageHide.bind(this));
-        
+        this.plugin.eventBus.off('switch-protyle', this.boundSwitchProtyle);
+        window.removeEventListener('focus', this.boundWindowFocus);
+        window.removeEventListener('blur', this.boundWindowBlur);
+        document.removeEventListener('visibilitychange', this.boundVisibilityChange);
+        window.removeEventListener('pagehide', this.boundPageHide);
+
         this.finishCurrentSession();
     }
 
