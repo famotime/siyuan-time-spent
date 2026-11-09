@@ -886,14 +886,15 @@ import iconUrl from '../../icon.webp';
 import { t, formatDurationI18n, currentLang, getWeekdayNames } from '../i18n';
 import { DailyNoteArchiver } from '../utils/daily-note';
 import { showMessage } from 'siyuan';
+import { useThemeMode } from '../composables/useThemeMode';
 
 const plugin = usePlugin();
 const emit = defineEmits<{
   (e: 'close'): void;
 }>();
 
-// 明暗双模主题感知体系
-const isDarkMode = ref(true);
+// 明暗双模主题感知体系（三级探测 + 主题监听统一由 composable 提供）
+const { isDarkMode } = useThemeMode();
 
 // Manual Log Modal State
 const isManualLogModalVisible = ref(false);
@@ -972,29 +973,6 @@ const handleAfkOffline = async (data: { startTime: number; endTime: number; dura
 const handleAfkBreak = () => {
   isAfkModalVisible.value = false;
 };
-
-const detectThemeMode = () => {
-  // 1. 优先读取思源原生配置
-  if ((window as any).siyuan?.config?.appearance?.mode !== undefined) {
-    isDarkMode.value = (window as any).siyuan.config.appearance.mode === 1;
-    return;
-  }
-  // 2. 读取 HTML / Body 属性
-  const htmlTheme = document.documentElement.getAttribute('data-theme-mode');
-  const bodyTheme = document.body.getAttribute('data-theme-mode');
-  if (htmlTheme === 'dark' || bodyTheme === 'dark') {
-    isDarkMode.value = true;
-    return;
-  }
-  if (htmlTheme === 'light' || bodyTheme === 'light') {
-    isDarkMode.value = false;
-    return;
-  }
-  // 3. 兜底系统配色
-  isDarkMode.value = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-};
-
-let themeObserver: MutationObserver | null = null;
 
 // State
 const calendarMode = ref<'day' | 'week' | 'month' | 'year'>('week');
@@ -1631,12 +1609,6 @@ onMounted(async () => {
   window.addEventListener('resize', checkMobileView);
   window.addEventListener('keydown', handleGlobalKeyDown);
   window.addEventListener('siyuan-time-spent:afk-detected', onAfkDetected);
-  detectThemeMode();
-  themeObserver = new MutationObserver(() => {
-    detectThemeMode();
-  });
-  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme-mode', 'class'] });
-  themeObserver.observe(document.body, { attributes: true, attributeFilter: ['data-theme-mode', 'class'] });
 
   if (isMobileView.value) {
     calendarMode.value = 'day';
@@ -1661,10 +1633,6 @@ onUnmounted(() => {
   window.removeEventListener('resize', checkMobileView);
   window.removeEventListener('keydown', handleGlobalKeyDown);
   window.removeEventListener('siyuan-time-spent:afk-detected', onAfkDetected);
-  if (themeObserver) {
-    themeObserver.disconnect();
-    themeObserver = null;
-  }
   if (focusGoalTipTimer) {
     clearTimeout(focusGoalTipTimer);
   }

@@ -4,6 +4,7 @@ import {
 import { createApp } from 'vue';
 import App from './App.vue';
 import Logger from './utils/logger';
+import { detectDarkMode } from './composables/useThemeMode';
 // 仅类型导入，编译后擦除，不会与 index.ts 形成运行时循环
 import type TimeSpentPlugin from './index';
 
@@ -34,10 +35,7 @@ export function init(pluginInstance: Plugin) {
   div.id = pluginInstance.name;
 
   const syncTheme = () => {
-    const isDark = (window as any).siyuan?.config?.appearance?.mode !== undefined
-      ? (window as any).siyuan.config.appearance.mode === 1
-      : document.documentElement.getAttribute('data-theme-mode') === 'dark' || document.body.getAttribute('data-theme-mode') === 'dark';
-    div.setAttribute('data-theme-mode', isDark ? 'dark' : 'light');
+    div.setAttribute('data-theme-mode', detectDarkMode() ? 'dark' : 'light');
   };
   syncTheme();
 

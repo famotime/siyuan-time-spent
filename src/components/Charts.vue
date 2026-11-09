@@ -94,6 +94,7 @@ import type { TimeLog } from '../models/TimeLog';
 import { docTitles, fetchDocTitle, getDocMeta } from '../utils/title-cache';
 import { aggregateByTitle } from '../utils/format';
 import { t, formatDurationI18n, currentLang, getWeekdayNames } from '../i18n';
+import { useThemeMode } from '../composables/useThemeMode';
 
 use([
   CanvasRenderer,
@@ -128,46 +129,7 @@ const proportionMode = ref<'doc' | 'notebook' | 'tag'>('doc');
 const rightChartMode = ref<'trend' | 'ranking'>('trend');
 
 // ==================== 明暗双模主题感知体系 ====================
-const isDarkMode = ref(true);
-
-const detectThemeMode = () => {
-  // 1. 优先读取思源原生配置
-  if ((window as any).siyuan?.config?.appearance?.mode !== undefined) {
-    isDarkMode.value = (window as any).siyuan.config.appearance.mode === 1;
-    return;
-  }
-  // 2. 读取 HTML / Body 属性
-  const htmlTheme = document.documentElement.getAttribute('data-theme-mode');
-  const bodyTheme = document.body.getAttribute('data-theme-mode');
-  if (htmlTheme === 'dark' || bodyTheme === 'dark') {
-    isDarkMode.value = true;
-    return;
-  }
-  if (htmlTheme === 'light' || bodyTheme === 'light') {
-    isDarkMode.value = false;
-    return;
-  }
-  // 3. 兜底系统配色
-  isDarkMode.value = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-};
-
-let themeObserver: MutationObserver | null = null;
-
-onMounted(() => {
-  detectThemeMode();
-  themeObserver = new MutationObserver(() => {
-    detectThemeMode();
-  });
-  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme-mode', 'class'] });
-  themeObserver.observe(document.body, { attributes: true, attributeFilter: ['data-theme-mode', 'class'] });
-});
-
-onUnmounted(() => {
-  if (themeObserver) {
-    themeObserver.disconnect();
-    themeObserver = null;
-  }
-});
+const { isDarkMode } = useThemeMode();
 
 // 动态主题色彩映射 Token
 const themeColors = computed(() => {
