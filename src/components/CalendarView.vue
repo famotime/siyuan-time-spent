@@ -13,7 +13,18 @@
             <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
             {{ t('calendarActivitySlots', { date: formattedSelectedDate }) }}
           </span>
-          <span class="text-xs sy-text-secondary font-mono font-tabular">{{ t('calendarTotalRecords', { count: currentDayLogs.length }) }}</span>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              @click="showPlannedBlocks = !showPlannedBlocks"
+              class="px-2 py-0.5 rounded-md text-xs border transition-colors cursor-pointer"
+              :class="showPlannedBlocks ? 'border-amber-500/50 bg-amber-500/15 text-amber-400' : 'sy-divider sy-text-tertiary'"
+              :title="t('calendarTogglePlannedTooltip')"
+            >
+              📋 {{ t('calendarPlannedLabel') }}
+            </button>
+            <span class="text-xs sy-text-secondary font-mono font-tabular">{{ t('calendarTotalRecords', { count: currentDayLogs.length }) }}</span>
+          </div>
         </div>
         
         <div class="flex-grow overflow-y-auto relative isolate sy-timeline-canvas" ref="dayScrollContainer">
@@ -26,6 +37,24 @@
                 {{ String(h - 1).padStart(2, '0') }}:00
               </span>
               <div class="flex-grow border-t sy-hour-sub-border h-full"></div>
+            </div>
+
+            <!-- Planned Time Blocks from Task List (虚线计划块叠加层) -->
+            <div v-if="showPlannedBlocks" class="absolute left-16 right-4 top-0 bottom-0 pointer-events-none">
+              <div v-for="pBlock in dayPlannedBlocks" :key="`plan-${pBlock.plan.taskId}`"
+                   class="absolute left-0 right-0 rounded-lg border-2 border-dashed border-amber-500/70 bg-amber-500/10 hover:bg-amber-500/20 px-2 py-0.5 cursor-pointer pointer-events-auto transition-colors z-[1] overflow-hidden"
+                   :class="{ 'opacity-50 line-through': pBlock.plan.done }"
+                   :style="{ top: `${pBlock.top}px`, height: `${pBlock.height}px` }"
+                   :title="`${pBlock.timeLabel} · ${pBlock.plan.content} (${pBlock.plan.durationMin}m)`"
+                   @click="handlePlanClick(pBlock.plan)">
+                <div class="flex items-center justify-between text-xs text-amber-500 dark:text-amber-300 font-medium truncate">
+                  <span class="truncate flex items-center gap-1 min-w-0">
+                    <span class="shrink-0">📋</span>
+                    <span class="truncate">{{ pBlock.plan.content }}</span>
+                  </span>
+                  <span class="text-[11px] font-mono shrink-0 ml-2 opacity-80">{{ pBlock.timeLabel }} · {{ pBlock.plan.durationMin }}m</span>
+                </div>
+              </div>
             </div>
 
             <!-- Time Blocks (支持双向高亮联动与防污染线框) -->
@@ -137,7 +166,7 @@
                 <span v-else-if="log.type === 'manual'" class="text-xs px-1.5 py-0.2 rounded bg-cyan-500/15 text-cyan-500 font-mono shrink-0 select-none">补录</span>
                 <span v-if="log.device === 'mobile'" class="text-[10px] px-1 py-0.2 rounded bg-purple-500/15 text-purple-400 font-mono shrink-0 select-none" title="移动端">📱</span>
                 <span v-else-if="log.device === 'desktop'" class="text-[10px] px-1 py-0.2 rounded bg-blue-500/15 text-blue-400 font-mono shrink-0 select-none" title="桌面端">💻</span>
-                <span class="truncate">{{ docTitles[log.docId] || log.docId || t('timelineUnknownDoc') }}</span>
+                <span class="truncate">{{ log.taskTitle ? `${log.taskTitle} · ${docTitles[log.docId] || log.docId}` : (docTitles[log.docId] || log.docId || t('timelineUnknownDoc')) }}</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0 ml-2">
                 <span class="text-xs sy-text-secondary font-mono font-tabular">
@@ -210,6 +239,18 @@
                  class="absolute w-full border-b sy-hour-sub-border"
                  :style="{ top: `${(h-1) * hourHeight}px`, height: `${hourHeight}px` }">
             </div>
+
+            <!-- Planned Time Blocks (Week View) -->
+            <template v-if="showPlannedBlocks">
+              <div v-for="pBlock in getPlannedBlocksForDate(day.dateStr)" :key="`wplan-${pBlock.plan.taskId}`"
+                   class="absolute left-0.5 right-0.5 rounded-md border border-dashed border-amber-500/70 bg-amber-500/10 px-1 py-0.5 text-[11px] text-amber-500 dark:text-amber-300 cursor-pointer overflow-hidden z-[1]"
+                   :class="{ 'opacity-50 line-through': pBlock.plan.done }"
+                   :style="{ top: `${pBlock.top}px`, height: `${pBlock.height}px` }"
+                   :title="`${pBlock.timeLabel} · ${pBlock.plan.content}`"
+                   @click="handlePlanClick(pBlock.plan)">
+                <div class="truncate font-medium">📋 {{ pBlock.plan.content }}</div>
+              </div>
+            </template>
 
             <!-- Time Blocks -->
             <div v-for="block in getBlocksForDate(day.dateStr)" :key="block.log.id"
@@ -356,6 +397,13 @@ import type { TimeLog } from '../models/TimeLog';
 import { docTitles, fetchDocTitle } from '../utils/title-cache';
 import { aggregateByTitle, formatDateKey, startOfWeekMonday } from '../utils/format';
 import { computeLayoutBlocks, type BlockDisplay } from '../utils/calendar-layout';
+import {
+  buildPlannedTasksSql,
+  computePlannedDisplayBlocks,
+  parsePlannedTaskRow,
+  type PlannedDisplayBlock,
+  type PlannedTaskBlock,
+} from '../utils/task-plan';
 import { sql } from '../api';
 import { t, formatDurationI18n, currentLang, getWeekdayNames } from '../i18n';
 import { openSiYuanDoc } from '../utils';
@@ -491,6 +539,53 @@ const getDocColor = (docId: string): string => {
 // 打开思源笔记对应文档
 const openDoc = (docId: string) => {
   openSiYuanDoc(docId);
+};
+
+// ==================== 拾事计划时间块联动 (PLANNED VS ACTUAL) ====================
+const showPlannedBlocks = ref(true);
+const plannedTasks = ref<PlannedTaskBlock[]>([]);
+
+const loadPlannedTasks = async () => {
+  if (!showPlannedBlocks.value) {
+    plannedTasks.value = [];
+    return;
+  }
+  try {
+    const dates = props.mode === 'week'
+      ? weekDays.value.map((d) => d.dateStr)
+      : [selectedDateKey.value];
+    const rows = await sql(buildPlannedTasksSql(dates));
+    const parsed: PlannedTaskBlock[] = [];
+    for (const row of rows || []) {
+      const item = parsePlannedTaskRow(row);
+      if (item) {
+        parsed.push(item);
+      }
+    }
+    plannedTasks.value = parsed;
+  } catch {
+    plannedTasks.value = [];
+  }
+};
+
+const dayPlannedBlocks = computed<PlannedDisplayBlock[]>(() => {
+  if (!showPlannedBlocks.value) return [];
+  const dayPlans = plannedTasks.value.filter((p) => p.date === selectedDateKey.value);
+  return computePlannedDisplayBlocks(dayPlans, hourHeight, 24);
+});
+
+const getPlannedBlocksForDate = (dateStr: string): PlannedDisplayBlock[] => {
+  if (!showPlannedBlocks.value) return [];
+  const dayPlans = plannedTasks.value.filter((p) => p.date === dateStr);
+  return computePlannedDisplayBlocks(dayPlans, hourHeight, 20);
+};
+
+const handlePlanClick = (plan: PlannedTaskBlock) => {
+  openSiYuanDoc(plan.taskId || plan.docId);
+};
+
+const onTaskListPlanChanged = () => {
+  void loadPlannedTasks();
 };
 
 // ==================== TOOLTIP & HOVER LINKING ====================
@@ -830,12 +925,16 @@ onMounted(() => {
     now.value = new Date();
   }, 30000);
 
+  window.addEventListener('siyuan-task-list:plan-changed', onTaskListPlanChanged);
+  void loadPlannedTasks();
+
   setTimeout(() => {
     autoScrollToActiveTime();
   }, 120);
 });
 
-watch([() => props.mode, () => props.currentDate], () => {
+watch([() => props.mode, () => props.currentDate, showPlannedBlocks], () => {
+  void loadPlannedTasks();
   setTimeout(() => {
     autoScrollToActiveTime();
   }, 100);
@@ -843,6 +942,7 @@ watch([() => props.mode, () => props.currentDate], () => {
 
 onUnmounted(() => {
   if (timer) clearInterval(timer);
+  window.removeEventListener('siyuan-task-list:plan-changed', onTaskListPlanChanged);
 });
 </script>
 

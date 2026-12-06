@@ -67,6 +67,7 @@ export default class TimeSpentPlugin extends Plugin {
   public activeAiConfig: Ref<SharedConfig | null> = ref(null);
   private _onApiSwitchReady: (() => void) | null = null;
   private _onLunariaBusReady: (() => void) | null = null;
+  private _onStartFocusRequest: ((e: Event) => void) | null = null;
 
   async onload() {
     const frontEnd = getFrontend();
@@ -163,6 +164,18 @@ export default class TimeSpentPlugin extends Plugin {
     if (this.settings.enableTopBarPomodoro === true) {
       this.initTopBarPomodoro();
     }
+
+    // 监听拾事等外部插件的降级专注启动事件
+    this._onStartFocusRequest = (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail;
+      if (!detail || typeof detail !== "object") return;
+      const minutes = Math.max(1, Number(detail.durationMin) || 25);
+      const docId = typeof detail.docId === "string" ? detail.docId : undefined;
+      const taskId = typeof detail.taskId === "string" ? detail.taskId : undefined;
+      const taskTitle = typeof detail.taskTitle === "string" ? detail.taskTitle : undefined;
+      this.pomodoroManager?.start(minutes, docId, { taskId, taskTitle });
+    };
+    window.addEventListener("siyuan-time-spent:start-focus", this._onStartFocusRequest);
   }
 
   public initStatusBarTimer() {
@@ -238,6 +251,10 @@ export default class TimeSpentPlugin extends Plugin {
     if (this._onLunariaBusReady) {
       window.removeEventListener("lunaria-bus-ready", this._onLunariaBusReady);
       this._onLunariaBusReady = null;
+    }
+    if (this._onStartFocusRequest) {
+      window.removeEventListener("siyuan-time-spent:start-focus", this._onStartFocusRequest);
+      this._onStartFocusRequest = null;
     }
     if ((window as any).siyuanLunariaBus?.unregister) {
       try {
@@ -491,6 +508,8 @@ export default class TimeSpentPlugin extends Plugin {
                 properties: {
                   durationMin: { type: "number", description: "专注时长(分钟)" },
                   docId: { type: "string", description: "关联专注的思源文档 ID" },
+                  taskId: { type: "string", description: "可选：关联拾事任务块 ID" },
+                  taskTitle: { type: "string", description: "可选：关联任务内容标题" },
                 },
                 required: ["durationMin"],
               },
@@ -532,7 +551,9 @@ export default class TimeSpentPlugin extends Plugin {
             if (toolName === "startFocusTimer") {
               const minutes = Number(params?.durationMin) || 25;
               const docId = params?.docId;
-              this.pomodoroManager?.start(minutes, docId);
+              const taskId = typeof params?.taskId === "string" ? params.taskId : undefined;
+              const taskTitle = typeof params?.taskTitle === "string" ? params.taskTitle : undefined;
+              this.pomodoroManager?.start(minutes, docId, { taskId, taskTitle });
               return {
                 success: true,
                 code: 200,
@@ -540,6 +561,7 @@ export default class TimeSpentPlugin extends Plugin {
                   timerId: `pomodoro-${Date.now()}`,
                   durationMin: minutes,
                   docId,
+                  taskId,
                   isNativeTimerRunning: true,
                 },
                 summaryText: `已为你开启 ${minutes} 分钟原生番茄钟专注计时，源时记已启动伴读。`,

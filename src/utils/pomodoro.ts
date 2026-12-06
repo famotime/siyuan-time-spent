@@ -106,6 +106,8 @@ export class PomodoroManager {
   public elapsedSeconds = ref<number>(0)
   public targetMinutes = ref<number>(25)
   public currentDocId = ref<string | null>(null)
+  public currentTaskId = ref<string | null>(null)
+  public currentTaskTitle = ref<string | null>(null)
 
   // 休息阶段专属状态
   public breakRemainingSeconds = ref<number>(5 * 60)
@@ -176,14 +178,21 @@ export class PomodoroManager {
    * 启动自定义时长倒计时
    * @param minutes 设定的专注分钟数（支持任意自定义数值）
    * @param docId 关联笔记 ID
+   * @param taskMeta 可选关联拾事任务块元数据
    */
-  public start(minutes: number, docId?: string) {
+  public start(
+    minutes: number,
+    docId?: string,
+    taskMeta?: { taskId?: string; taskTitle?: string },
+  ) {
     this.stopTimer()
     this.isStopwatch.value = false
     this.targetMinutes.value = minutes
     this.totalSeconds.value = minutes * 60
     this.remainingSeconds.value = minutes * 60
     this.currentDocId.value = docId || this.plugin.timeTracker?.getCurrentDocId() || null
+    this.currentTaskId.value = taskMeta?.taskId || null
+    this.currentTaskTitle.value = taskMeta?.taskTitle || null
     this.sessionStartTime = Date.now()
     this.targetEndTime = this.sessionStartTime + minutes * 60 * 1000
     this.pausedElapsedMs = 0
@@ -198,11 +207,16 @@ export class PomodoroManager {
   /**
    * 启动正向秒表
    */
-  public startStopwatch(docId?: string) {
+  public startStopwatch(
+    docId?: string,
+    taskMeta?: { taskId?: string; taskTitle?: string },
+  ) {
     this.stopTimer()
     this.isStopwatch.value = true
     this.elapsedSeconds.value = 0
     this.currentDocId.value = docId || this.plugin.timeTracker?.getCurrentDocId() || null
+    this.currentTaskId.value = taskMeta?.taskId || null
+    this.currentTaskTitle.value = taskMeta?.taskTitle || null
     this.sessionStartTime = Date.now()
     this.pausedElapsedMs = 0
     this.state.value = 'running'
@@ -274,6 +288,8 @@ export class PomodoroManager {
       this.totalSeconds.value = defaultWork * 60
       this.elapsedSeconds.value = 0
       this.pausedElapsedMs = 0
+      this.currentTaskId.value = null
+      this.currentTaskTitle.value = null
       this.sampleTimeBasis()
     }
   }
@@ -592,6 +608,8 @@ export class PomodoroManager {
         ? Math.round(durationSec / 60)
         : this.targetMinutes.value,
       note: this.buildSessionNote(baseNote),
+      ...(this.currentTaskId.value ? { taskId: this.currentTaskId.value } : {}),
+      ...(this.currentTaskTitle.value ? { taskTitle: this.currentTaskTitle.value } : {}),
     }
 
     const onSaveError = (error: unknown) => {
@@ -611,6 +629,9 @@ export class PomodoroManager {
           this.lastRecord.value.status = 'saved'
         }
         this.savedLogVersion.value += 1
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('siyuan-time-spent:log-saved', { detail: log }))
+        }
       }, onSaveError)
     } catch (error) {
       onSaveError(error)
@@ -641,6 +662,8 @@ export class PomodoroManager {
 
     this.resetSessionContext()
     this.pausedElapsedMs = 0
+    this.currentTaskId.value = null
+    this.currentTaskTitle.value = null
     this.sampleTimeBasis()
   }
 }

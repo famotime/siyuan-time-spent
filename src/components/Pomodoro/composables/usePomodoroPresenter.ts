@@ -158,6 +158,9 @@ export function usePomodoroPresenter(
   })
 
   const docName = computed(() => {
+    if (state.value !== 'idle' && pomodoro.currentTaskTitle.value) {
+      return pomodoro.currentTaskTitle.value
+    }
     const id = docId.value
     if (!id) return t('pomodoroFreeFocus')
     return docTitles.value[id] || t('pomodoroUntitledNote')

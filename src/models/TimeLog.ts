@@ -15,6 +15,10 @@ export interface TimeLog {
     note?: string;             // 归因说明或线下活动备注
     tags?: string[];           // 自定义分类标签
     device?: 'desktop' | 'mobile'; // 数据采集来源设备：桌面端或移动端
+
+    // 拾事 (siyuan-task-list) 协同扩展字段
+    taskId?: string;           // 关联任务列表项块 ID
+    taskTitle?: string;        // 任务文本快照
 }
 
 

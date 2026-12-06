@@ -449,5 +449,7 @@
   "pomodoroDragHint": "Drag to reposition",
   "loadDataFailed": "Failed to load data, please try again",
   "settingEnableStatusBarTimerTitle": "Status Bar Timer Capsule",
-  "settingEnableStatusBarTimerDesc": "Show minimalist focus timer capsule in the status bar at bottom-right (enabled by default)"
+  "settingEnableStatusBarTimerDesc": "Show minimalist focus timer capsule in the status bar at bottom-right (enabled by default)",
+  "calendarPlannedLabel": "Planned",
+  "calendarTogglePlannedTooltip": "Show or hide planned task blocks from Task List"
 }
