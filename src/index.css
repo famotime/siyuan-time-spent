@@ -3,6 +3,7 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
 @source "../src";
+@source not inline("table");
 
 :root {
   /* ==================== 设计系统语义 Token（默认基线） ==================== */
