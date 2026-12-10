@@ -488,7 +488,10 @@ const hoverTooltip = ref({
 
 /** 色块过矮或过窄时隐藏设备图标，信息留给悬浮窗 */
 const canShowDeviceOnBlock = (block: { height: number; widthPercent: number }) => {
-  return block.height >= 32 && block.widthPercent >= 18;
+  if (block.height < 32) return false;
+  // 日视图列较宽，18% 通常够放 12px 图标；周视图 8 列约 ~78px/天，18%≈14px 会裁切图标与标题
+  const minWidthPercent = props.mode === 'week' ? 42 : 18;
+  return block.widthPercent >= minWidthPercent;
 };
 
 // Formatters：formatDurationI18n 未传语言时回退当前语言

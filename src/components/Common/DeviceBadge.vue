@@ -64,10 +64,10 @@ const badgeClass = computed(() => {
       ? 'text-purple-300'
       : 'text-sky-300'
   }
-  // list
+  // list：跟随 data-theme-mode，避免 light 下 *-400 在 elevated 底上对比过低
   return props.device === 'mobile'
-    ? 'px-1 py-0.5 rounded bg-purple-500/15 text-purple-400'
-    : 'px-1 py-0.5 rounded bg-sky-500/15 text-sky-400'
+    ? 'px-1 py-0.5 rounded device-badge--list device-badge--mobile'
+    : 'px-1 py-0.5 rounded device-badge--list device-badge--desktop'
 })
 
 const iconSizeClass = computed(() => {
@@ -76,3 +76,26 @@ const iconSizeClass = computed(() => {
   return 'w-3 h-3'
 })
 </script>
+
+<style scoped>
+/* 列表色标跟随 data-theme-mode（与 --st-* 一致：默认暗色，light 提高对比） */
+.device-badge--list.device-badge--desktop {
+  background-color: rgba(14, 165, 233, 0.15);
+  color: #38bdf8;
+}
+
+.device-badge--list.device-badge--mobile {
+  background-color: rgba(168, 85, 247, 0.15);
+  color: #c084fc;
+}
+
+:global([data-theme-mode="light"]) .device-badge--list.device-badge--desktop {
+  background-color: color-mix(in srgb, #0284c7 12%, transparent);
+  color: #0369a1;
+}
+
+:global([data-theme-mode="light"]) .device-badge--list.device-badge--mobile {
+  background-color: color-mix(in srgb, #9333ea 12%, transparent);
+  color: #7e22ce;
+}
+</style>
