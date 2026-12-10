@@ -80,6 +80,11 @@
                 <div class="px-2.5 py-1 flex items-center justify-between text-white drop-shadow font-semibold text-xs truncate">
                   <span class="truncate flex items-center gap-1 min-w-0">
                     <span v-if="hasPomodoroMark(block.log)" class="shrink-0 select-none text-xs leading-none" :title="t('pomodoro')">🍅</span>
+                    <DeviceBadge
+                      v-if="canShowDeviceOnBlock(block)"
+                      :device="block.log.device"
+                      variant="on-block"
+                    />
                     <span class="truncate">{{ block.title || t('calendarLoading') }}</span>
                   </span>
                   <span class="text-xs opacity-90 font-mono ml-2 shrink-0 font-tabular">{{ formatDuration(block.log.duration) }}</span>
@@ -164,8 +169,7 @@
                 <span v-if="hasPomodoroMark(log)" class="shrink-0 select-none text-xs leading-none flex items-center" :title="t('pomodoro')">🍅</span>
                 <span v-if="log.type === 'offline'" class="text-xs px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-500 font-mono shrink-0 select-none">线下</span>
                 <span v-else-if="log.type === 'manual'" class="text-xs px-1.5 py-0.2 rounded bg-cyan-500/15 text-cyan-500 font-mono shrink-0 select-none">补录</span>
-                <span v-if="log.device === 'mobile'" class="text-[10px] px-1 py-0.2 rounded bg-purple-500/15 text-purple-400 font-mono shrink-0 select-none" title="移动端">📱</span>
-                <span v-else-if="log.device === 'desktop'" class="text-[10px] px-1 py-0.2 rounded bg-blue-500/15 text-blue-400 font-mono shrink-0 select-none" title="桌面端">💻</span>
+                <DeviceBadge :device="log.device" variant="list" />
                 <span class="truncate">{{ log.taskTitle ? `${log.taskTitle} · ${docTitles[log.docId] || log.docId}` : (docTitles[log.docId] || log.docId || t('timelineUnknownDoc')) }}</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0 ml-2">
@@ -273,6 +277,11 @@
                  @mouseleave="handleBlockMouseLeave">
               <div class="px-1.5 py-0.5 font-semibold text-white/95 truncate leading-tight drop-shadow-xs text-xs flex items-center gap-1 min-w-0">
                 <span v-if="hasPomodoroMark(block.log)" class="shrink-0 select-none text-[11px] leading-none" :title="t('pomodoro')">🍅</span>
+                <DeviceBadge
+                  v-if="canShowDeviceOnBlock(block)"
+                  :device="block.log.device"
+                  variant="on-block"
+                />
                 <span class="truncate">{{ block.title || t('calendarLoading') }}</span>
               </div>
               <div v-if="block.height >= 34" class="px-1.5 text-xs text-white/80 truncate opacity-0 group-hover:opacity-100 transition-opacity font-tabular">
@@ -357,6 +366,9 @@
           <span v-if="hoverTooltip.hasPomodoro" class="shrink-0 select-none text-sm leading-none" :title="t('pomodoro')">🍅</span>
           <span class="line-clamp-2">{{ hoverTooltip.title }}</span>
         </div>
+        <div v-if="hoverTooltip.device" class="text-xs flex items-center gap-1.5">
+          <DeviceBadge :device="hoverTooltip.device" variant="tooltip" show-label />
+        </div>
         <div v-if="hoverTooltip.notebook || hoverTooltip.path" class="text-xs text-gray-300 flex items-center gap-1.5 truncate">
           <svg class="w-3.5 h-3.5 text-indigo-400 shrink-0 sy-wire-icon" style="fill: none !important;" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
@@ -407,6 +419,7 @@ import {
 import { sql } from '../api';
 import { t, formatDurationI18n, currentLang, getWeekdayNames } from '../i18n';
 import { openSiYuanDoc } from '../utils';
+import DeviceBadge from './Common/DeviceBadge.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -459,6 +472,7 @@ const weekScrollContainer = ref<HTMLElement | null>(null);
 const hoverTooltip = ref({
   visible: false,
   hasPomodoro: false,
+  device: null as 'desktop' | 'mobile' | null,
   x: 0,
   y: 0,
   title: '',
@@ -471,6 +485,11 @@ const hoverTooltip = ref({
   docTotalStr: '',
   docCountStr: ''
 });
+
+/** 色块过矮或过窄时隐藏设备图标，信息留给悬浮窗 */
+const canShowDeviceOnBlock = (block: { height: number; widthPercent: number }) => {
+  return block.height >= 32 && block.widthPercent >= 18;
+};
 
 // Formatters：formatDurationI18n 未传语言时回退当前语言
 const formatTime = (ts: number): string => {
@@ -612,6 +631,7 @@ const handleListMouseLeave = () => {
 const showBlockTooltip = async (event: MouseEvent, log: TimeLog) => {
   hoverTooltip.value.visible = true;
   hoverTooltip.value.hasPomodoro = hasPomodoroMark(log);
+  hoverTooltip.value.device = log.device === 'desktop' || log.device === 'mobile' ? log.device : null;
   hoverTooltip.value.notebook = '';
   hoverTooltip.value.path = '';
   hoverTooltip.value.tags = [];
