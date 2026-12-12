@@ -202,6 +202,28 @@ export class PomodoroManager {
   })
 
   /**
+   * 初始化新专注会话的通用前置状态（清理休息挂起态、按需回卷已完成轮次）
+   */
+  private beginFocusSession(
+    docId?: string,
+    taskMeta?: { taskId?: string; taskTitle?: string },
+  ) {
+    this.stopTimer()
+    if (this.cycleCompleted.value >= this.cycleSize.value) {
+      this.cycleCompleted.value = 0
+    }
+    this.isBreakPending.value = false
+    this.breakKind.value = 'short'
+    this.currentDocId.value = docId || this.plugin.timeTracker?.getCurrentDocId() || null
+    this.currentTaskId.value = taskMeta?.taskId || null
+    this.currentTaskTitle.value = taskMeta?.taskTitle || null
+    this.sessionStartTime = Date.now()
+    this.pausedElapsedMs = 0
+    this.state.value = 'running'
+    this.resetSessionContext()
+  }
+
+  /**
    * 启动自定义时长倒计时
    * @param minutes 设定的专注分钟数（支持任意自定义数值）
    * @param docId 关联笔记 ID
@@ -212,19 +234,12 @@ export class PomodoroManager {
     docId?: string,
     taskMeta?: { taskId?: string; taskTitle?: string },
   ) {
-    this.stopTimer()
     this.isStopwatch.value = false
     this.targetMinutes.value = minutes
     this.totalSeconds.value = minutes * 60
     this.remainingSeconds.value = minutes * 60
-    this.currentDocId.value = docId || this.plugin.timeTracker?.getCurrentDocId() || null
-    this.currentTaskId.value = taskMeta?.taskId || null
-    this.currentTaskTitle.value = taskMeta?.taskTitle || null
-    this.sessionStartTime = Date.now()
+    this.beginFocusSession(docId, taskMeta)
     this.targetEndTime = this.sessionStartTime + minutes * 60 * 1000
-    this.pausedElapsedMs = 0
-    this.state.value = 'running'
-    this.resetSessionContext()
 
     this.timerId = setInterval(() => this.tick(), 500)
     this.sampleTimeBasis()
@@ -238,16 +253,9 @@ export class PomodoroManager {
     docId?: string,
     taskMeta?: { taskId?: string; taskTitle?: string },
   ) {
-    this.stopTimer()
     this.isStopwatch.value = true
     this.elapsedSeconds.value = 0
-    this.currentDocId.value = docId || this.plugin.timeTracker?.getCurrentDocId() || null
-    this.currentTaskId.value = taskMeta?.taskId || null
-    this.currentTaskTitle.value = taskMeta?.taskTitle || null
-    this.sessionStartTime = Date.now()
-    this.pausedElapsedMs = 0
-    this.state.value = 'running'
-    this.resetSessionContext()
+    this.beginFocusSession(docId, taskMeta)
 
     this.timerId = setInterval(() => this.tickStopwatch(), 500)
     this.sampleTimeBasis()
@@ -261,9 +269,9 @@ export class PomodoroManager {
     if (this.state.value === 'running') {
       this.state.value = 'paused'
       this.pausedRemaining = this.remainingSeconds.value
-      // 按 targetEndTime 取毫秒基线：tick 的 ceil 取整会让整数秒快半秒到一秒
+      // 按墙钟与 targetEndTime 精确保留毫秒基线，避免暂停/恢复产生整秒累积误差
       this.pausedElapsedMs = this.isStopwatch.value
-        ? this.elapsedSeconds.value * 1000
+        ? Math.max(0, Date.now() - this.sessionStartTime)
         : Math.max(
             0,
             this.totalSeconds.value * 1000 - (this.targetEndTime - Date.now()),
@@ -279,12 +287,11 @@ export class PomodoroManager {
   public resume() {
     if (this.state.value === 'paused') {
       this.state.value = 'running'
+      // 把暂停区间从墙钟起点里剔除：指针续转与统计时长都不该含暂停
+      this.sessionStartTime = Date.now() - this.pausedElapsedMs
       if (this.isStopwatch.value) {
-        this.sessionStartTime = Date.now() - this.elapsedSeconds.value * 1000
         this.timerId = setInterval(() => this.tickStopwatch(), 500)
       } else {
-        // 把暂停区间从墙钟起点里剔除：指针续转与统计时长都不该含暂停
-        this.sessionStartTime = Date.now() - this.pausedElapsedMs
         this.targetEndTime = Date.now() + this.pausedRemaining * 1000
         this.timerId = setInterval(() => this.tick(), 500)
       }
@@ -298,7 +305,14 @@ export class PomodoroManager {
   public finishEarly() {
     if (this.state.value === 'running' || this.state.value === 'paused') {
       const now = Date.now()
-      const actualDuration = Math.max(1, Math.floor((now - this.sessionStartTime) / 1000))
+      // 暂停状态下直接使用暂停前已累计毫秒，避免将暂停期间计入有效专注
+      const elapsedMs = this.state.value === 'paused'
+        ? this.pausedElapsedMs
+        : (now - this.sessionStartTime)
+      const actualDuration = Math.max(1, Math.floor(elapsedMs / 1000))
+      if (this.state.value === 'paused') {
+        this.sessionStartTime = now - elapsedMs
+      }
       this.advanceCycle()
       this.recordPomodoroSession(actualDuration, true)
       this.lastCompletion.value = {
@@ -350,6 +364,7 @@ export class PomodoroManager {
    * 跳过休息直接回到就绪状态（长休息跳过时重置轮次）
    */
   public skipBreak() {
+    if (this.state.value !== 'break') return
     const wasLong = this.breakKind.value === 'long'
     this.stopTimer()
     if (wasLong) {
