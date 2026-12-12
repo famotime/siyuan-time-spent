@@ -1,3 +1,21 @@
+## Project Overview
+
+`siyuan-time-spent`（源时记）是思源笔记全自动时间追踪、番茄钟专注与复盘分析插件（Vue 3 + TypeScript + Tailwind CSS + Vite + Vitest）。
+
+- 入口与生命周期：`src/index.ts`（`TimeSpentPlugin`）、`src/main.ts`（overlay 挂载与 `usePlugin()`）
+- 核心业务层：`src/utils/`（追踪 `tracker.ts`、存储 `storage.ts`、番茄钟 `pomodoro.ts`、小窗 `mini-window.ts`、标题缓存 `title-cache.ts`、设置 `setting.ts` / `settings-schema.ts`、格式化 `format.ts`、日历计算 `calendar-layout.ts`、拾事联动 `task-plan.ts`、AI 复盘 `ai-service.ts` 等）
+- 视图与 Composables：`src/components/`（`Dashboard.vue` + `Dashboard/`、`CalendarView.vue` + `Calendar/`、`Pomodoro/`、`Charts.vue`、`HeatmapView.vue` 等）、`src/composables/`（`useThemeMode.ts`、`useScopeData.ts`、`useFocusGoal.ts`）
+- 测试：`tests/**/*.test.ts`（Vitest + jsdom + `tests/stubs/siyuan.ts`）、`tests/browser/`（Playwright）
+- 详细模块结构见 `docs/project-structure.md`。
+
+## Verification Commands
+
+```bash
+pnpm test          # 全量 Vitest 单元测试（test:pomodoro 为兼容别名）
+pnpm typecheck     # TypeScript 类型检查（.ts 源文件）
+pnpm check:sfc     # .vue <script setup> 脚本静态检查
+pnpm build         # Vite 构建 + scripts/verify-package.mjs 产物校验
+```
 
 ## Reference Projects
 

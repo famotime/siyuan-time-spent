@@ -148,8 +148,8 @@
 | :--- | :--- |
 | `pnpm dev` | 监听模式构建（开发调试） |
 | `pnpm build` | 正式构建并自动执行插件产物合规校验 |
-| `pnpm test:pomodoro` | 运行全量 Vitest 单元测试（当前 171 个用例） |
-| `pnpm typecheck` / `pnpm check:sfc` | TypeScript 与 SFC 脚本静态体检 |
+| `pnpm test` | 运行全量 Vitest 单元测试（当前 25 个文件 / 211 个用例，`pnpm test:pomodoro` 为兼容别名） |
+| `pnpm typecheck` / `pnpm check:sfc` | TypeScript 与 41 个 SFC 脚本静态体检 |
 | `pnpm release:*` | 版本发布打包（patch / minor / major） |
 
 架构与模块职责详见 [docs/project-structure.md](./docs/project-structure.md)，重构决策记录见 [docs/refactor-plan.md](./docs/refactor-plan.md)。

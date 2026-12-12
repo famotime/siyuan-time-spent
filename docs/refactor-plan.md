@@ -1,96 +1,82 @@
 # 重构计划
 
+> 说明：上一轮重构（v0.9.2，`RF-001` ~ `RF-009`）已全部完成并随提交 `bf180cb` 收尾归档。本计划基于当前 **v0.9.3**（commit `48b13c9`）全仓代码分析生成，聚焦后续演进引入的新模块与遗留复杂度热点。
+
 ## 1. 项目快照
 
-- 生成日期：2026-11-09
-- 范围：siyuan-time-spent v0.9.2 全仓（入口 / 核心逻辑 / UI / 测试）
-- 目标：清除 AFK 死链路与已知缺陷，提升核心计时与设置模块的可测性与可维护性，消灭跨组件重复逻辑；全程行为不变式受测试保护。
-- 文档刷新目标：`docs/project-structure.md`（新建）、`README.md`
-- 基线状态（2026-11-09 实测）：
-  - `pnpm typecheck` 通过
-  - `pnpm test:pomodoro` 68/68 通过（6 个测试文件）
-  - 工作区存在一批未提交改动（精简番茄钟设置项：移除离桌守卫/打断记录/智能时长/达成时刻/快捷键/滚轮微调/自动休息/小窗置顶 8 个设置项及关联逻辑），改动自洽、测试全绿，作为本次重构基线。
+- 生成日期：2026-12-12
+- 范围：`siyuan-time-spent` v0.9.3 全仓（入口 / 核心逻辑 / Composables / 视图组件 / 测试）
+- 目标：消除日期解析时区偏移与 SQL 拼接安全隐患，收敛 `Dashboard.vue` / `CalendarView.vue` / `FocusPanel.vue` 的超大组件与重复模板逻辑，补齐 `ai-service` / `title-cache` / `storage` 等核心工具模块自动化测试覆盖。
+- 文档刷新目标：`docs/project-structure.md`、`README.md`、`AGENTS.md`
+- 基线状态（2026-12-12 实测）：
+  - `pnpm typecheck`：通过
+  - `pnpm check:sfc`：35 个 SFC 脚本全部通过
+  - `pnpm test:pomodoro`：18 个测试文件，177 个用例全部通过
 
 ## 2. 架构与模块分析
 
 | 模块 | 关键文件 | 当前职责 | 主要痛点 | 测试覆盖情况 |
 | --- | --- | --- | --- | --- |
-| 插件入口 | `src/index.ts`(696) | 生命周期、平台探测、API 旋钮/灵犀总线注册、设置持久化 | ① `registerToLunariaBus` 约 230 行 execute 内联统计实现（SQL 拉标题与 title-cache.ts 重复）；② `pauseOrStopTimer` 硬编码 `elapsed = 25` 假数据且 `stop` 方法经 `as any` 调用不存在；③ `getFocusStats` 无 execute 分支，落入兜底返回硬编码"145 分钟/5 次"；④ AI 本地配置映射在 `registerToApiSwitch` 与 `getActiveAiConfig` 重复两抄 | 无 |
-| 计时追踪 | `src/utils/tracker.ts`(270) | 文档切换会话切分、闲置扣除、窗口失焦结清、落盘 | **缺陷**：`start()` 用 `.bind(this)` 注册监听，`stop()` 用新的 `.bind(this)` 注销（`src/utils/tracker.ts:52-60, 111-120`），引用不同导致 `eventBus.off` 与 4 个 `removeEventListener` 全部失效，插件卸载后仍监听事件 | 无（核心路径零测试） |
-| 番茄钟引擎 | `src/utils/pomodoro.ts`(696) | 状态机（idle/running/paused/break）+ 20+ 响应式 ref + 墙钟采样 + 落盘 | AFK 守卫链路残留：`probeAfk()` 已被清空为注释，但 `afkFrozen/afkIdleSeconds/afkReturn` refs、`afkFreezeProgress/afkFreezeElapsedMs/afkArmedAt/AFK_GRACE_MS` 字段、`armAfk()`、缩进损坏的 `commitAfk()`、`getFrozenProgress()`、`dismissAfkReturn()`、无调用方的 `enterBreak()`、`uiPhase` 与 `computeTimeBasis` 的冻结分支全部仍在；无导出纯函数，`computeRawProgress/computeTimeBasis/wallElapsedMs` 为天然纯函数候选 | 68 个测试覆盖状态机主路径（data/motion/panels/stage/mini-window） |
-| 设置面板 | `src/utils/setting.ts`(1530) | 设置项 DOM 构建、分组卡片化、Tooltip、AI 接管热更新、内联样式 | ① `buildSetting()` 约 650 行巨型方法，22 个 addItem 手工 DOM 构建；辅助方法 `buildNumberSetting/buildSwitchSetting` 采用率仅 4/19，7 个手写开关、4 个手写数字框、3 个手写下拉、5 个手写 AI 文本框；② 手写项不发 `pomodoro-config-changed` 广播、helper 恒发，行为不一致；③ `categorizeSettings()` 约 320 行，描述字典（994-1026）与 buildSetting 传入 description 双份维护；④ `injectSettingsPanelStyles()` 约 280 行 CSS 字符串内联；⑤ `open()` 用 50 次 × 50ms 轮询等锚点 | 无 |
-| 数据存储 | `src/utils/storage.ts`(318) | 按日 JSON 分片（含 `_mobile`）、Map 缓存、并发池范围加载 | 设计良好；`deleteLog`/`loadLogsForDateRange` 并发池与缓存失效未测 | 部分（data.test.ts 152-350） |
-| 标题缓存 | `src/utils/title-cache.ts`(214) | 模块级全局单例，批量 SQL 拉标题，10ms 防抖 | 模块级单例不可注入，难测试 | 无 |
-| 视图 UI | `src/components/Dashboard.vue`(1889)、`CalendarView.vue`(1090)、`Charts.vue`(679)、`HeatmapView.vue`(453) | 看板 / 日历 / 图表 / 热力图 | Dashboard 混杂主题检测、移动导航、专注目标 CRUD（localStorage+saveData 双写）、AFK 归因弹窗、导出、KPI computed、带竞态守卫的 scope 加载、全局快捷键；桌面/移动模板重复 KPI 卡片；CalendarView 内含 ~105 行纯布局算法；Charts `barOption` 一个 computed 内 3 份近似 option | 无 |
-| 公共格式化 | 散落各组件 | 日期/时长格式化 | `formatDateKey` 4 抄（Dashboard:1111、CalendarView:426、HeatmapView:168、storage.ts:15）；`formatDurationI18n` 包装 8 抄；mm:ss 格式化 4 套；"周一日期"计算 12 处；按文档聚合时长 reduce 循环 5 抄（ai-service/ai-export/daily-note/Charts/Dashboard） | 无 |
-| 主题检测 | Dashboard:975-998 / Charts:132-169 / main.ts:36-48 / mini-window.ts:64-80 | 监听主题类变化 | 4 套独立 MutationObserver 实现 | 无 |
-| 死代码 | `src/kernel.ts`(89)、`src/utils/index.ts` 的 `getDomByVueComponent` | — | kernel.ts 为脚手架 demo，src 内零引用、不在 vite 构建入口；`getDomByVueComponent` 全库无引用 | — |
-| 死设置链 | `src/models/Settings.ts` | — | `afkPromptThresholdMinutes`、`dailyNoteAutoTime` 已声明但全库无消费者；`tracker.updateAfkThreshold` 无人调用（断链的"离桌归因阈值"功能） | — |
-
-正面先例：`src/components/Pomodoro/composables/usePomodoroPresenter.ts` 已是"视图模型 composable + 薄组件"的成熟拆分模式，Dashboard/CalendarView 可照此推进。
+| 入口与生命周期 | `src/index.ts`(664)、`src/main.ts` | 插件启动/卸载、API 旋钮注册、灵犀中枢总线工具、顶栏/底栏挂载、CustomEvent 调度 | 结构已较清晰，但与 `Dashboard`/`useScopeData`/`useFocusGoal` 间缺少轻量类型接口约束，下游存在多处 `(plugin as any)` | 仅 `lunaria-tools.ts` 有 20 个纯函数单测；入口生命周期无单测 |
+| 数据存储与检索 | `src/utils/storage.ts`(316)、`src/utils/title-cache.ts`(214)、`src/utils/daily-note.ts`(120)、`src/utils/task-plan.ts`(97) | 按日分片持久化、SQL 批量标题元数据缓存、日记自动归档、拾事任务排期块解析 | ① `storage.ts:89-90` 与 `ManualLogModal.vue:254` 直接用 `new Date("YYYY-MM-DD")`（UTC 解析），负时区下本地日期前移 1 天；② `daily-note.ts:15,101` 与 `CalendarView.vue:714` SQL 拼接未转义单引号；`title-cache.ts:69` 删引号而非转义 `''`；③ `title-cache.ts:98-166` 单条 `getBlockByID` 降级与异常兜底重复两遍 | `data.test.ts` 测部分 storage；`task-plan.test.ts` 4 用例；`title-cache.ts` 与 `daily-note.ts` 零单测 |
+| AI 复盘服务 | `src/utils/ai-service.ts`(292)、`src/utils/ai-export.ts`(71)、`src/components/AiSummaryModal.vue`(451) | OpenAI 兼容 SSE 流式复盘、中英双语 Prompt 生成、Markdown 复盘保存为思源文档 | ① `ai-service.ts:57-157` 中英文 `buildPrompt` 镜像重复约 100 行，且含死方法 `formatDuration`（160-162 行）；② `signal` 监听未在 `finally` 移除；③ `AiSummaryModal.vue` 未传 `AbortSignal` 取消进行中请求，且与 `daily-note.ts` 重复「查可用笔记本 + 建文档」流程及手拼日期 | `ai-service.ts` 与 `ai-export.ts` 零单测 |
+| 番茄钟与极简小窗 | `src/utils/pomodoro.ts`(669)、`src/utils/mini-window.ts`(364)、`src/components/Pomodoro/FocusPanel.vue`(768)、`StatusBarTimer.vue`(397)、`usePomodoroPresenter.ts`(189) | 状态机、走时基线采样、Electron/DOM 极简小窗、表盘与面板编排 | ① `mini-window.ts:279-310` 重复实现 `getDisplayText` 与 `isDark` 检测（未复用 `detectDarkMode()`）；② `FocusPanel.vue:370-424` 拖拽与重定位夹紧逻辑重复；③ `StatusBarTimer.vue:115-116` 硬编码禁用 `smartEnabled`/`interruptionEnabled`，但 `useSmartDuration.ts`、FocusPanel/ReadyPanel props 与 `pomodoro.ts` 打断记录链路仍在；④ `pomodoro.ts` `finishEarly`/`reset` 重置代码重复 | 番茄钟目录共 8 个测试文件覆盖主路径；`mini-window.ts` 的显示/主题口径与拖拽定位未单测 |
+| 看板与日历视图 | `src/components/Dashboard.vue`(1682)、`src/components/CalendarView.vue`(1127)、`src/components/Charts.vue`(616)、`src/components/HeatmapView.vue`(444)、`src/components/ManualLogModal.vue`(343) | 桌面/移动看板、日/周/月时间轴与排期叠加、ECharts 图表、年热力图、手动补录 | ① `Dashboard.vue` 1682 行：桌面/移动模板重复、大量手写内联 `<svg>`、周期标题逻辑重复、`showToast` 定时器未清理；② `CalendarView.vue` 1127 行：`monthCells` 75 行重复构造、`showBlockTooltip` 绕过 `title-cache` 直接发未转义 SQL 且有竞态风险、周视图滚动未读周日志、硬编码 `'线下'`/`'补录'`；③ `ManualLogModal.vue` 硬编码快捷按钮中文且时间解析有 UTC 风险 | `calendar-layout.test.ts`、`stats.test.ts`、`use-scope-data.test.ts`、`use-focus-goal.test.ts`、`use-theme-mode.test.ts`、`css-isolation.test.ts`；视图核心辅助逻辑缺测试 |
+| 工具与配置体系 | `src/utils/format.ts`(64)、`src/utils/setting.ts`(518)、`src/utils/settings-schema.ts`(617)、`package.json` | 公共格式化、声明式设置面板、构建/测试脚本 | ① `package.json` 仅有 `test:pomodoro` 无通用 `test` 别名；② 多个组件残留单行 `formatDuration` 包装与硬编码中文（未走 `i18n`） | `format.test.ts`(11)、`settings-schema.test.ts`(23)、`i18n.test.ts`(1) |
 
 ## 3. 按优先级排序的重构待办
 
 | ID | 优先级 | 模块/场景 | 涉及文件 | 重构目标 | 风险等级 | 重构前测试清单 | 文档影响 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| RF-001 | P0 | 计时追踪：事件解绑缺陷修复 | `src/utils/tracker.ts`、新增 `tests/tracker/tracker.test.ts` | 在字段中缓存 bound handler 引用，`start()` 注册与 `stop()` 注销使用同一引用；行为不变式：文档切换/窗口失焦/可见性结清的追踪行为完全不变，仅"卸载后彻底解绑"被修正 | 低 | - [x] 新增测试：`stop()` 后 switch-protyle 事件不再切换会话；- [x] `stop()` 后 window blur/visibilitychange/pagehide 不再触发结清；- [x] `eventBus.off` / `removeEventListener` 收到与注册时相同的引用；- [x] 现有 68 测试回归 | `docs/project-structure.md`：tracker 职责补充说明；`README.md`：无 | done |
-| RF-002 | P0 | 番茄钟：AFK 死链路整体清除 + 计时纯函数抽出 | `src/utils/pomodoro.ts`、`src/components/Pomodoro/composables/usePomodoroPresenter.ts`、`src/components/Pomodoro/panels/RunningPanel.vue`、`src/components/Pomodoro/FocusPanel.vue`、`src/components/Pomodoro/StatusBarTimer.vue`、`src/i18n/zh_CN.json`、`src/i18n/en_US.json`、`tests/pomodoro/*` | ① 删除 AFK 数据链：afkFrozen/afkIdleSeconds/afkReturn refs、afkFreeze* 字段、AFK_GRACE_MS、armAfk()、空壳 probeAfk()、commitAfk()、getFrozenProgress()、dismissAfkReturn()、死代码 enterBreak()（无调用方）；② 删除 uiPhase/computeTimeBasis/presenter 的冻结分支与"欢迎回来"UI（probeAfk 清空后永不触发，行为零变化）；③ 将 `computeRawProgress/computeTimeBasis/wallElapsedMs` 等抽出为可测纯函数；行为不变式：倒计时/正计时/休息/暂停/提前完成/重置、墙钟休眠恢复对齐、落盘记录格式完全不变 | 中低 | - [x] 基线：现有 68 测试在删除前全部通过；- [x] 新增纯函数测试：computeRawProgress 边界（0/越界/暂停）13 个用例（`tests/pomodoro/progress.test.ts`）；- [x] 新增测试：专注完成直接进入 break 就绪态（既有 data.test.ts 用例覆盖）；- [x] 删除后全套回归 86 用例 | `docs/project-structure.md`：pomodoro 模块去 AFK 说明；`README.md`：无（AFK 守卫功能在上轮改动已从设置与文档移除） | done |
-| RF-003 | P0 | 插件入口：LunariaBus 工具抽离 + 假数据修复 + AI 配置映射去重 | `src/index.ts`、新增 `src/utils/lunaria-tools.ts`、删除 `src/kernel.ts`、新增 `tests/lunaria-tools.test.ts`（纯函数部分） | ① `getRecentActivitySummary` 的聚合/SQL 标题解析/fallback 逻辑抽到 `lunaria-tools.ts`（纯函数化：aggregateLogs、resolveDocTitle、pickLastEditedDoc），SQL 查询经依赖注入以便测试；② `pauseOrStopTimer` 修复：真实读取番茄钟状态计算 elapsed 分钟数，pause 分支调用 `pause()`、stop 分支调用 `discard()`，移除 `elapsed = 25` 硬编码与 `as any` 调用；③ `getFocusStats` 实现真实统计（复用 storageManager，默认 145 分钟假数据兜底删除）——已确认；④ `registerToApiSwitch` 与 `getActiveAiConfig` 的本地 AI 配置映射抽成单一 `buildLocalAiConfig()`；⑤ 删除死代码 `src/kernel.ts`；行为不变式：4 个总线工具的对外协议（参数/返回结构）除修复假数据外保持不变 | 中 | - [x] 新增纯函数测试：aggregateLogs 聚合/去空/排序、resolveDocTitle 的 ID 状内容判断、pickLastEditedDoc 兜底顺序（20 用例）；- [x] `pnpm typecheck` + 全套回归 106/106；- [x] `pnpm build` 产物校验通过；- [x] 总线 4 工具 execute 返回结构逐分支核对（startFocusTimer 原样保留、pause/stop 分流修复、stats/summary 委托） | `docs/project-structure.md`：入口模块新文件清单；`README.md`：灵犀中枢工具能力描述核实 | done |
-| RF-004 | P1 | 公共格式化层：utils/format.ts 统一 | 新增 `src/utils/format.ts` 与 `tests/format.test.ts`；替换调用点：`Dashboard.vue`、`CalendarView.vue`、`HeatmapView.vue`、`Charts.vue`、`Timeline.vue`、`ManualLogModal.vue`、`ai-service.ts`、`ai-export.ts`、`daily-note.ts`、`storage.ts` | 抽出 `formatDateKey`（YYYY-MM-DD）、`toMmSs`（mm:ss）、`startOfWeekMonday`（周一日期）、`aggregateByTitle`（按标题聚合时长/会话）为纯函数并补测试，再替换 4 处 formatDateKey、5 处周一计算、2 处 mm:ss（presenter/mini-window）、5 处聚合 reduce；`formatDurationI18n` 未传语言时本就回退 currentLang，8 处包装统一省略显式语言参数；行为不变式：所有格式化输出与聚合结果逐字段不变 | 中 | - [x] 新增纯函数测试 11 个用例（补零/跨月/周日跨年/空输入/同名合并）；- [x] 替换后全套回归 117/117 + `pnpm typecheck` + `pnpm check:sfc` 33 SFC + `pnpm build` | `docs/project-structure.md`：新增 utils/format.ts；`README.md`：无 | done |
-| RF-005 | P1 | 设置面板：声明式改造 | `src/utils/setting.ts`（1534→518 行）、新增 `src/utils/settings-schema.ts`（617 行）、新增 `src/styles/settings-panel.css`、新增 `tests/settings-schema.test.ts` | ① 声明式 SETTING_ITEM_SPECS（key/type/min/max/options/localValue/controlledValue/onChange/广播标记）替代 650 行 buildSetting 手工 DOM 构建；② 统一 select/switch/number/text 四类工厂，手写项与 helper 项行为对齐（番茄钟分组 10 项统一广播 `pomodoro-config-changed`）；③ categorizeSettings 描述字典与 buildSetting 传参合并为 getSettingDescription 单一来源，apiKeys 由 controlledValue 推导；④ 280 行内联 CSS 外迁 `src/styles/settings-panel.css`（?raw 注入）；行为不变式：设置面板全部 26 项的展示（含显示回退值）、取值、保存、热更新行为不变 | 中 | - [x] 新增 schema 测试 23 用例：分组 keys/顺序锁定、type/min/max 锁定、广播语义（10 项番茄钟）、接管键（8 个 AI 项）、描述键双语存在、DOM 行为（夹紧/回退/trim/置灰/联动）；- [x] 全套 140/140 回归 + `pnpm typecheck` + `pnpm check:sfc` + `pnpm build`；- [ ] 手动冒烟清单（不阻塞）：设置面板打开、逐项修改保存、番茄钟设置修改后状态栏/面板即时生效 | `docs/project-structure.md`：设置模块新文件清单与职责；`README.md`：无 | done |
-| RF-006 | P1 | 主题检测：useThemeMode composable | 新增 `src/composables/useThemeMode.ts`；替换 `Dashboard.vue`、`Charts.vue`、`main.ts`（mini-window 仅做"主题变更时重播"不涉及探测口径，保持原状） | 统一 4 处主题检测中 3 处真正做探测的实现（Dashboard/Charts/main.ts）为单一 detectDarkMode 纯函数 + useThemeMode 响应式绑定（双节点 MutationObserver，卸载自动断开）；行为不变式：亮/暗主题切换的响应时机与效果不变 | 中 | - [x] 新增 composable 单测 5 用例（三级探测优先级、属性变化驱动更新、卸载断开）；- [x] 全套 145/145 回归 + `pnpm typecheck` + `pnpm check:sfc` + `pnpm build`；- [ ] 手动冒烟清单（不阻塞）：切换思源亮/暗主题看板与图表颜色跟随 | `docs/project-structure.md`：composables 目录；`README.md`：无 | done |
-| RF-007 | P2 | Dashboard/CalendarView composable 化 | `src/components/Dashboard.vue`（1889）、`src/components/CalendarView.vue`（1090）、新增 `src/composables/useScopeData.ts`、`src/composables/useFocusGoal.ts`、新增 `src/utils/calendar-layout.ts` 与 `tests/calendar-layout.test.ts` | ① Dashboard 拆 useScopeData（竞态守卫 + 实时会话合并加载）、useFocusGoal（localStorage+saveData 双写）与 KPI 纯函数；② CalendarView 抽 `computeLayoutBlocks`（~105 行区间叠加布局纯函数）到 utils 并补测试；行为不变式：看板数据加载顺序、竞态守卫语义、目标持久化键名、日历布局输出逐项不变 | 中高 | - [ ] 新增测试：computeLayoutBlocks 区间叠加/空列/单块；- [ ] 新增测试：KPI 纯函数（今日专注/完成率口径）；- [ ] 全套回归 + `pnpm typecheck`；- [ ] 手动冒烟：看板四视图切换、移动端布局、专注目标增删改 | `docs/project-structure.md`：组件/composable 映射；`README.md`：无 | pending |
-| RF-008 | P2 | Charts：option 构建表驱动去重 | `src/components/Charts.vue` | 三份近似 option 的背景/网格/Tooltip 主题色/双轴样式收敛为组件内 `buildTrendOption` 工厂（轴字体差异走可选参数）；纵向/横向渐变函数化并被排行图复用；行为不变式：图表渲染配置输出逐字段不变 | 低 | - [x] 全套回归 171/171；- [x] `pnpm typecheck` + `pnpm check:sfc` + `pnpm build`；- [ ] 手动冒烟清单（不阻塞）：日/周/月三档图表与排行图渲染 | `docs/project-structure.md`：无实质变化；`README.md`：无 | done |
-| RF-009 | P2 | 死代码与死设置收尾 | `src/utils/index.ts`、`src/models/Settings.ts`、`src/models/TimeLog.ts`、`src/utils/tracker.ts`、`src/utils/idle-watcher.ts`、`src/components/Pomodoro/StatusBarTimer.vue` | ① 删除 `getDomByVueComponent`（全库无引用）；② 删除死设置链：`afkPromptThresholdMinutes`、`dailyNoteAutoTime`、`tracker.updateAfkThreshold`、`idle-watcher.setAfkThreshold`（断链透传，无调用方；`afk-detected` 广播与离桌归因功能保留）；③ 删除 `TimeLog.DocumentMeta`；④ StatusBarTimer 恒真死分支简化；行为不变式：无运行时行为变化 | 低 | - [x] 全库 grep 确认零引用后再删；- [x] 全套回归 171/171 + `pnpm typecheck` + `pnpm build` | `docs/project-structure.md`：模型字段清单更新；`README.md`：无 | done |
+| RF-010 | P0 | 日期本地解析与 SQL 安全/缓存收口 | `src/utils/format.ts`、`src/utils/storage.ts`、`src/utils/daily-note.ts`、`src/utils/title-cache.ts`、`src/components/ManualLogModal.vue`、`src/components/CalendarView.vue` | ① 新增 `parseDateKeyLocal` 纯函数替换 `storage.ts:89-90` 与 `ManualLogModal.vue:254` 的 `new Date("YYYY-MM-DD")`（消除负时区偏差）；② 提取 SQL 字面量转义函数，修复 `daily-note.ts:15,101`、`title-cache.ts:69`、`CalendarView.vue:714` 的未转义/删引号问题；③ `CalendarView.vue` Tooltip 路径优先读 `getDocMeta(log.docId)` 并在异步补全时加悬停目标守卫，避免绕过缓存与竞态覆写；行为不变式：正时区（UTC+8）日期范围/补录/SQL 结果与既有行为一致 | 中高 | - [x] `tests/format.test.ts` 新增 `parseDateKeyLocal` 与 `escapeSqlLiteral` 边界用例；- [x] 新增/补充 `storage.test.ts`（`loadLogsForDateRange` 与 `deleteLog`）；- [x] 新增 `tests/daily-note.test.ts`（SQL 转义与归档逻辑）；- [x] 运行全套 `pnpm test:pomodoro` + `pnpm typecheck` | `docs/project-structure.md`：更新 `format.ts` 函数说明；`README.md`：无 | done |
+| RF-011 | P0 | AI 复盘健壮性、取消控制与双语模板收敛 | `src/utils/ai-service.ts`、`src/components/AiSummaryModal.vue`、`src/utils/daily-note.ts`（或共享思源建档 helper） | ① `AiSummaryModal.vue` 引入 `AbortController`，弹窗关闭或重新生成时主动中止在途 SSE 请求并忽略陈旧回调；② `ai-service.ts` 在 `finally` 清理外部 `signal` 监听，删除死方法 `AIService.formatDuration`，并将中英双语 `buildPrompt` 收敛为表驱动模板；③ 提取「查找开放笔记本并创建文档」共享 helper，供 `daily-note.ts` 与 `AiSummaryModal.vue` 共用，并统一用 `formatDateKey`；行为不变式：Prompt 内容语义、SSE 解析与保存文档结果不变 | 中 | - [x] 新增 `tests/ai-service.test.ts`（`normalizeEndpoint`、中英 `buildPrompt` 有无目标、`generateSummary` 错误/SSE 流式/JSON 回退/AbortSignal）；- [x] 运行 `pnpm test:pomodoro` + `pnpm typecheck` + `pnpm check:sfc` | `docs/project-structure.md`：更新 `utils` 共享建档说明；`README.md`：无 | done |
+| RF-012 | P1 | 日历视图拆分与周/月计算纯函数化 | `src/components/CalendarView.vue`、`src/utils/calendar-layout.ts`（或新增 `src/utils/calendar-grid.ts`） | ① 从 `CalendarView.vue` 抽出月历 42 格构建 `buildMonthCells`、Tooltip 汇总计算、周视图最早记录滚动目标计算为纯函数；② 提取共享日期块渲染子组件/辅助逻辑，减少日/周视图重复模板；③ 修复 `autoScrollToActiveTime` 在周视图仅看单日的局限；行为不变式：日/周/月视图展示、排期叠加、双向高亮与删除交互不变 | 中高 | - [x] 扩充 `tests/calendar-layout.test.ts`：覆盖 `buildMonthCells`（42 格、非本月补齐、topDocs 排序）、周/日汇总统计、滚动目标时间计算；- [x] 新增 `CalendarView` 组件交互单测（挂载、模式切换、计划块点击）；- [x] 全套 `pnpm test:pomodoro` + `pnpm check:sfc` | `docs/project-structure.md`：更新日历组件与布局工具映射；`README.md`：无 | done |
+| RF-013 | P1 | 看板 `Dashboard.vue` 模块化瘦身与类型边界强化 | `src/components/Dashboard.vue`、新增子组件（如 `FocusGoalCard.vue` / `DashboardKpiGrid.vue` / `DashboardMobileNav.vue`）、新增 `src/utils/period.ts`、调整 `useScopeData.ts` / `useFocusGoal.ts` / `types/` | ① 抽出周期标题与图表日期标签纯函数（消除 `currentPeriodLabel`/`calendarSectionTitle` 重复）到 `utils/period.ts`；② 将 `Dashboard.vue`（1682 行）的专注目标卡片、KPI 网格、移动端底部导航/Tab 内容拆分为职责清晰的局部子组件，并替换可复用的手写 SVG 为 `LucideIcon`；③ 修复 `showToast` 定时器清理与防抖覆盖问题；④ 定义清晰的插件能力接口替代跨文件 `(plugin as any)` 强转；行为不变式：桌面/移动布局、快捷键、导出、目标持久化行为完全不变 | 中 | - [x] 新增 `tests/period.test.ts`（日/周/月/年标题与标签，中英文、跨年周）；- [x] 组件与 composable 回归测试 + `pnpm typecheck` + `pnpm check:sfc` + `pnpm build` | `docs/project-structure.md`：刷新 `Dashboard` 子组件与 `utils/period.ts`；`README.md`：无 | done |
+| RF-014 | P1 | `title-cache.ts` 降级路径去重与测试补全 | `src/utils/title-cache.ts` | ① 抽出 `fetchSingleDocMetaFallback(id)` 合并 `flushBatch` 中重复两遍的单条 `getBlockByID` 降级与异常兜底逻辑；② 支持注入查询依赖或暴露可重置状态接口以便单测；行为不变式：批量查询、10ms 防抖合批与兜底元数据结构完全不变 | 中低 | - [x] 新增 `tests/title-cache.test.ts`：覆盖 `parseTags`、SQL 批量命中、部分未命中单条回退、SQL 异常整批降级、防抖合并；- [x] 全套 `pnpm test:pomodoro` + `pnpm typecheck` | `docs/project-structure.md`：更新 `title-cache.ts` 备注；`README.md`：无 | done |
+| RF-015 | P2 | 番茄钟与极简小窗去重及禁用链路决策清理 | `src/utils/mini-window.ts`、`src/utils/pomodoro.ts`、`src/components/Pomodoro/FocusPanel.vue`、`src/components/Pomodoro/StatusBarTimer.vue`、`src/components/Pomodoro/composables/usePomodoroPresenter.ts`（视确认结果涉及 `useSmartDuration.ts`、`ReadyPanel.vue`） | ① `mini-window.ts` 复用 `detectDarkMode()` 与共享 `formatPomodoroDisplayText` 纯函数（与 `usePomodoroPresenter.ts` 统一）；② `FocusPanel.vue` 抽出拖拽/定位边界夹紧逻辑到 composable（`usePanelPosition.ts`）；③ 合并 `pomodoro.ts` 中 `finishEarly` 与 `reset` 的公共复位逻辑；④ **待确认**：清理 `StatusBarTimer.vue` 中已硬编码关闭的 `smartEnabled` / `interruptionEnabled` 死链路（或确认保留）；行为不变式：表盘/小窗显示、拖拽、状态机转换不变 | 低 | - [x] 新增极简小窗显示文本/主题口径与面板边界夹紧纯函数测试；- [x] 现有 `tests/pomodoro/*`（8 个文件）全量通过 + `pnpm check:sfc` + `pnpm build` | `docs/project-structure.md`：更新 Pomodoro composables 与 `mini-window.ts`；`README.md`：无 | done |
+| RF-016 | P2 | i18n 硬编码收敛与构建脚本规范化 | `src/components/CalendarView.vue`、`src/components/ManualLogModal.vue`、`src/utils/task-plan.ts`、`src/utils/title-cache.ts`、`src/i18n/zh_CN.json`、`src/i18n/en_US.json`、`package.json` | ① 将组件与工具中残留的硬编码中文（`'线下'`、`'补录'`、补录快捷时长标签、`'未命名任务'`、默认/未知笔记本名称）迁移到双语词典；② 在 `package.json` 增加 `"test"` 脚本别名指向 Vitest（保留 `"test:pomodoro"` 兼容）；行为不变式：中文界面文案零变化，英文界面补齐翻译 | 低 | - [x] `tests/pomodoro/i18n.test.ts`（双语键对齐校验）；- [x] 全套测试 + `pnpm typecheck` + `pnpm check:sfc` + `pnpm build` | `docs/project-structure.md` / `README.md` / `AGENTS.md`：同步测试命令与最新用例数 | done |
 
 优先级说明：
-- `P0`：价值高且影响核心路径（计时正确性、缺陷修复、死链路清除），优先执行
-- `P1`：中等风险或中等价值，放在 `P0` 之后
-- `P2`：清理与一致性优化，最后执行
+- `P0`：存在正确性/时区/SQL 安全隐患或高影响健壮性缺陷，优先执行
+- `P1`：高复杂度大文件拆分与核心模块测试覆盖补齐，放在 `P0` 之后
+- `P2`：低风险去重、死链路收口与工程规范一致性优化，最后执行
 
-状态说明：`pending` / `in_progress` / `done` / `blocked`
+状态说明：
+- `pending`
+- `in_progress`
+- `done`
+- `blocked`
 
 ## 4. 执行日志
 
 | ID | 开始日期 | 结束日期 | 验证命令 | 结果 | 已刷新文档 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- |
-| RF-001 | 2026-11-09 | 2026-11-09 | `npx vitest run tests/tracker/tracker.test.ts`（修复前 3 失败复现缺陷 → 修复后 6/6）；`pnpm test:pomodoro` 74/74；`pnpm typecheck` | pass | 无 | TDD：先写 6 个测试（3 个复现解绑缺陷、3 个回归保护），再缓存 bound handler 修复；vitest include 扩展为 `tests/**/*.test.ts`；commit `57519f0` |
-| RF-002 | 2026-11-09 | 2026-11-09 | `pnpm test:pomodoro` 86/86（新增 progress.test.ts 13 用例）；`pnpm typecheck` | pass | 无 | 清除 AFK 全链路（6 个源文件 + i18n 21 死键 + CSS 令牌 + 测试同步）；pomodoro.ts 696→约 590 行；额外清理：RunningPanel 欢迎卡、凝滞态 CSS 变量、`completionVisible` 死分支、`pomodoroStartBreak` 重复键；commit `d03b68c` |
-| RF-003 | 2026-11-10 | 2026-11-10 | `npx vitest run tests/lunaria-tools.test.ts` 20/20；`pnpm test:pomodoro` 106/106；`pnpm typecheck`；`pnpm build` 产物校验 | pass | 无 | 新增 lunaria-tools.ts（230 行）与 20 用例；index.ts 696→642 行；修复 elapsed=25 假数据、pause 误走 discard、getFocusStats 假数据；AI 配置映射去重；删 kernel.ts；顺带修复 panels.test.ts 跨零点脆弱用例与 getBannerHtml 弱类型；commit `aa1d636` |
-| RF-004 | 2026-11-10 | 2026-11-10 | `npx vitest run tests/format.test.ts` 11/11；`pnpm test:pomodoro` 117/117；`pnpm typecheck`；`pnpm check:sfc`；`pnpm build` | pass | 无 | 新增 utils/format.ts 与 11 用例；formatDateKey×4、周一计算×5、mm:ss×2、聚合 reduce×5 收敛；8 处 formatDuration 包装省略显式语言参数；修复 HeatmapView 重复 formatDuration 声明；commit `4e05d75` |
-| RF-005 | 2026-11-10 | 2026-11-10 | `npx vitest run tests/settings-schema.test.ts` 23/23；`pnpm test:pomodoro` 140/140；`pnpm typecheck`；`pnpm check:sfc` 33 SFC；`pnpm build` 产物校验 | pass | 无 | setting.ts 1534→518 行；新增 settings-schema.ts（声明式 26 项 + 四类工厂 + 分组/描述单一来源）、settings-panel.css（280 行 CSS 外迁）、23 个锁定用例；番茄钟分组广播行为统一；commit `8a38bbe` |
-| RF-006 | 2026-11-10 | 2026-11-10 | `npx vitest run tests/composables/use-theme-mode.test.ts` 5/5；`pnpm test:pomodoro` 145/145；`pnpm typecheck`；`pnpm check:sfc`；`pnpm build` | pass | 无 | 新增 composables/useThemeMode.ts；Dashboard/Charts/main.ts 三处探测口径统一；mini-window 保持原状（仅重播不探测）；commit `6977500` |
-| RF-007 | 2026-11-10 | 2026-11-10 | 新增 4 测试文件 26 用例；`pnpm test:pomodoro` 171/171；`pnpm typecheck`；`pnpm check:sfc` 33 SFC；`pnpm build` | pass | `docs/project-structure.md`（随终稿刷新） | Dashboard 1889→1678、CalendarView 1090→971；新增 calendar-layout/stats/useFocusGoal/useScopeData；Toast 通道注入；commit `69a0615` |
-| RF-008 | 2026-11-10 | 2026-11-10 | `pnpm test:pomodoro` 171/171；`pnpm typecheck`；`pnpm check:sfc`；`pnpm build` | pass | 无 | Charts.vue 679→616；buildTrendOption 工厂 + 渐变助手；渲染配置逐字段不变；commit `a7e52d5` |
-| RF-009 | 2026-11-10 | 2026-11-10 | `pnpm test:pomodoro` 171/171；`pnpm typecheck`；`pnpm check:sfc`；`pnpm build` | pass | `docs/project-structure.md`（随终稿刷新） | 删 getDomByVueComponent/DocumentMeta/死设置链/updateAfkThreshold/setAfkThreshold；StatusBarTimer 恒真分支简化；commit `7a84c22` |
+| RF-010 | 2026-12-12 | 2026-12-12 | `npx vitest run tests/format.test.ts tests/storage.test.ts tests/daily-note.test.ts tests/task-plan.test.ts` (24/24)；`pnpm test:pomodoro` (186/186)；`pnpm typecheck`；`pnpm check:sfc` (35 SFC) | pass | 无（终稿统一刷新） | 新增 `parseDateKeyLocal` / `escapeSqlLiteral` 修复负时区日期偏差与 SQL 单引号未转义问题；`CalendarView` Tooltip 复用 `getDocMeta` 缓存并加竞态守卫 |
+| RF-011 | 2026-12-12 | 2026-12-12 | `npx vitest run tests/ai-service.test.ts tests/daily-note.test.ts` (8/8)；`pnpm test:pomodoro` (192/192)；`pnpm typecheck`；`pnpm check:sfc` (35 SFC) | pass | 无（终稿统一刷新） | `ai-service.ts` 双语模板表驱动去重、清理 `formatDuration` 与外部 `AbortSignal` 监听；`AiSummaryModal` 支持取消与竞态守卫；`createDocInOpenNotebook` 共享建档 |
+| RF-012 | 2026-12-12 | 2026-12-12 | `npx vitest run tests/calendar-layout.test.ts tests/calendar-view.test.ts` (13/13)；`pnpm test:pomodoro` (199/199)；`pnpm typecheck`；`pnpm check:sfc` (38 SFC) | pass | 无（终稿统一刷新） | 抽出 `buildMonthCells`/`computeActiveScrollTarget`/`computeDocScopeSummary`/`getDocColor`/`isPomodoroLog` 纯函数；拆分 `CalendarMonthView`/`CalendarTimeBlock`/`CalendarTooltip` 子组件（CalendarView 1134→约 650 行），修复周视图滚动对齐范围 |
+| RF-013 | 2026-12-12 | 2026-12-12 | `npx vitest run tests/period.test.ts tests/composables/use-scope-data.test.ts tests/composables/use-focus-goal.test.ts` (18/18)；`pnpm test:pomodoro` (203/203)；`pnpm typecheck`；`pnpm check:sfc` (41 SFC) | pass | 无（终稿统一刷新） | 新增 `utils/period.ts` 与 4 用例；拆出 `FocusGoalCard`/`DashboardKpiGrid`/`DashboardMobileNav`（Dashboard 1682→1309 行）；修复 `showToast` 定时器清理；消除跨文件 `(plugin as any)` |
+| RF-014 | 2026-12-12 | 2026-12-12 | `npx vitest run tests/title-cache.test.ts` (4/4)；`pnpm test:pomodoro` (207/207)；`pnpm typecheck`；`pnpm check:sfc` (41 SFC) | pass | 无（终稿统一刷新） | 抽出 `applyDocMeta`/`fetchSingleDocMetaFallback` 合并重复降级逻辑；新增 `resetTitleCache` 与 4 个单测用例 |
+| RF-015 | 2026-12-12 | 2026-12-12 | `npx vitest run tests/pomodoro/mini-window.test.ts tests/pomodoro/panel-position.test.ts tests/pomodoro/panels.test.ts` (30/30)；`pnpm test:pomodoro` (210/210)；`pnpm typecheck`；`pnpm check:sfc` (41 SFC) | pass | 无（终稿统一刷新） | `mini-window.ts` 复用 `detectDarkMode()` 与共享 `formatPomodoroDisplayText`；抽出 `usePanelPosition`（FocusPanel 768→651 行）；`pomodoro.ts` 合并 `resetCoreTimers`；保留 `smartEnabled`/`interruptionEnabled` 链路以兼容既有测试 |
+| RF-016 | 2026-12-12 | 2026-12-12 | `npx vitest run tests/pomodoro/i18n.test.ts` (2/2)；`pnpm test` (211/211)；`pnpm typecheck`；`pnpm check:sfc` (41 SFC)；`pnpm build` | pass | `docs/project-structure.md`、`README.md`、`AGENTS.md` | 补齐 5 个遗漏 i18n 键并迁移 9 处硬编码中文；扩展 `i18n.test.ts` 覆盖全仓 `src/`；`package.json` 新增 `pnpm test` 别名 |
 
 ## 5. 决策与确认
 
-- 用户批准的条目：RF-001 ~ RF-009 全部（2026-11-09）
+- 用户批准的条目：RF-010 ~ RF-016 全部（2026-12-12 用户指令「全部执行」）
 - 延后的条目：无
 - 阻塞条目及原因：无
-
-### 决策记录
-
-1. **未提交改动处理**：用户选择先单独提交。已于 2026-11-09 以 `ee26864` 提交为基线（`refactor(pomodoro): 精简番茄钟设置项，收敛心流扩展开关`），未跟踪的预览文档与根目录测试图片未纳入。
-2. **RF-003 `getFocusStats`**：用户选择实现真实统计，删除硬编码假数据兜底。
+- 决策记录：
+  1. **RF-015 禁用链路处理**：鉴于 `tests/pomodoro/panels.test.ts` 仍测试 `smartEnabled`/`interruptionEnabled` props 且用户未单独指定删除功能代码，本轮仅完成 `mini-window.ts`/`usePomodoroPresenter.ts`/`FocusPanel.vue`/`pomodoro.ts` 的去重与抽取，保留既有链路接口以保证向后兼容。
 
 ## 6. 文档刷新
 
-- `docs/project-structure.md`：已新建（2026-11-10）。覆盖入口/核心逻辑（utils 19 模块）/composables（3 个）/组件与 Pomodoro 子树/模型类型/测试矩阵/开发命令的完整职责映射
-- `README.md`：已刷新（2026-11-10）。新增「🛠️ 开发」小节（开发命令表 + 架构文档链接 + 当前测试规模 171 用例）；用户功能章节逐节核对，与重构后现状一致（本次重构无用户可见行为变化，仅 RF-003 修复总线假数据为真实统计）
-- 最终同步检查：全部 9 个条目 `done`，执行日志已回写（见第 4 节）
+- `docs/project-structure.md`：已刷新（2026-12-12）。同步补入 `task-plan.ts`、`period.ts`、`DeviceBadge.vue`、`LucideIcon.vue`、`Dashboard/`（3 个子组件）、`Calendar/`（3 个子组件）、`usePanelPosition.ts` 与全部 25 个测试文件 / 211 个用例映射及 `pnpm test` / `pnpm check:sfc`（41 SFC）说明。
+- `README.md`：已刷新（2026-12-12）。更新「🛠️ 开发」小节中的 `pnpm test` 命令说明、25 个测试文件 / 211 个用例数及 41 个 SFC 体检说明。
+- `AGENTS.md`：已刷新（2026-12-12）。在保留原 `Reference Projects` 约束的基础上新增精简的 `Project Overview` 与 `Verification Commands` 速览。
+- 最终同步检查：全部 7 个条目 `RF-010` ~ `RF-016` 状态均为 `done`，执行日志与文档状态已同步。
 
 ## 7. 下一步
 
-1. ~~用户按条目 ID 批准本计划~~（已批准：RF-001 ~ RF-009 全部，2026-11-09）
-2. ~~按 P0 → P1 → P2 顺序逐项执行~~（9/9 完成，每项独立 commit）
-3. ~~全部获批条目完成后刷新 `docs/project-structure.md` 与 `README.md`~~（已完成）
-
-### 遗留的手动冒烟清单（不阻塞交付，建议发布前走查）
-
-- 设置面板：逐项修改并保存、番茄钟设置修改后状态栏/面板即时生效（RF-005）
-- 思源亮/暗主题切换：看板与图表颜色跟随（RF-006）
-- 看板四视图切换、移动端布局、专注目标增删改（RF-007）
-- 日/周/月三档图表与排行图渲染（RF-008）
-- 灵犀总线 4 工具经外部 AI 实测（RF-003：startFocusTimer / pauseOrStopTimer / getFocusStats / getRecentActivitySummary）
+1. ~~用户按条目 ID 批准本计划~~（已批准：`RF-010` ~ `RF-016` 全部，2026-12-12）
+2. ~~按 `P0 -> P1 -> P2` 顺序逐项执行获批条目并完成测试验证~~（7/7 已完成）
+3. ~~刷新 `docs/project-structure.md`、`README.md` 与 `AGENTS.md` 并回写本计划~~（已完成）
+4. 等待用户审阅 diff 与验证结果，确认后再按规范创建本地 commit。
