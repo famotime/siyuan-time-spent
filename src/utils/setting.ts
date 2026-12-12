@@ -23,6 +23,8 @@ export class SettingManager {
   private setting: Setting | null = null;
   private globalTooltip: HTMLElement | null = null;
   private onAiConfigChangedListener: ((e: Event) => void) | null = null;
+  private categorizeTimer: ReturnType<typeof setTimeout> | null = null;
+  private isDestroyed: boolean = false;
 
   constructor(plugin: TimeSpentPlugin) {
     this.plugin = plugin;
@@ -39,6 +41,8 @@ export class SettingManager {
    * 打开设置面板并进行卡片化分类
    */
   public open() {
+    this.isDestroyed = false;
+    this.clearCategorizeTimer();
     this.buildSetting(this.plugin.settings);
     if (this.setting) {
       this.setting.open(this.plugin.name);
@@ -46,6 +50,8 @@ export class SettingManager {
       let retryCount = 0;
       const isControlled = this.plugin.isAiControlled();
       const tryCategorize = () => {
+        this.categorizeTimer = null;
+        if (this.isDestroyed) return;
         const anchorEl = document.querySelector('[data-setting-key="language"]') || document.querySelector('[data-setting-key="enableLog"]');
         if (anchorEl) {
           try {
@@ -55,7 +61,7 @@ export class SettingManager {
           }
         } else if (retryCount < 50) {
           retryCount++;
-          setTimeout(tryCategorize, 50);
+          this.categorizeTimer = setTimeout(tryCategorize, 50);
         }
       };
       tryCategorize();
@@ -63,6 +69,36 @@ export class SettingManager {
       // 监听 API 旋钮切换广播，实现零刷新热更新
       this.bindAiConfigListener();
     }
+  }
+
+  private clearCategorizeTimer() {
+    if (this.categorizeTimer) {
+      clearTimeout(this.categorizeTimer);
+      this.categorizeTimer = null;
+    }
+  }
+
+  /**
+   * 销毁设置面板管理器，清理轮询定时器、事件监听与全局 DOM 节点
+   */
+  public destroy() {
+    this.isDestroyed = true;
+    this.clearCategorizeTimer();
+    if (this.onAiConfigChangedListener) {
+      window.removeEventListener("siyuan-time-spent:ai-config-changed", this.onAiConfigChangedListener);
+      this.onAiConfigChangedListener = null;
+    }
+    if (this.globalTooltip) {
+      if (this.globalTooltip.parentNode) {
+        this.globalTooltip.parentNode.removeChild(this.globalTooltip);
+      }
+      this.globalTooltip = null;
+    }
+    const styleEl = document.getElementById("siyuan-time-spent-settings-panel-styles");
+    if (styleEl && styleEl.parentNode) {
+      styleEl.parentNode.removeChild(styleEl);
+    }
+    this.setting = null;
   }
 
   /**
@@ -205,6 +241,7 @@ export class SettingManager {
     this.setting = new Setting({
       width: "560px",
       destroyCallback: () => {
+        this.clearCategorizeTimer();
         if (this.onAiConfigChangedListener) {
           window.removeEventListener("siyuan-time-spent:ai-config-changed", this.onAiConfigChangedListener);
           this.onAiConfigChangedListener = null;

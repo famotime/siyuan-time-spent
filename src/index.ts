@@ -255,6 +255,9 @@ export default class TimeSpentPlugin extends Plugin {
     if (this.timeTracker) {
       this.timeTracker.stop();
     }
+    if (this.settingManager) {
+      this.settingManager.destroy();
+    }
 
     // 清理 API 旋钮就绪事件监听与注销
     if (this._onApiSwitchReady) {

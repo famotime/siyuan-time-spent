@@ -28,7 +28,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, onUnmounted } from 'vue';
 
 const props = withDefaults(defineProps<{
   content: string;
@@ -47,7 +47,12 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 
 const handleMouseEnter = () => {
   if (props.disabled) return;
+  if (timer) {
+    clearTimeout(timer);
+    timer = null;
+  }
   timer = setTimeout(() => {
+    timer = null;
     isVisible.value = true;
   }, props.delay);
 };
@@ -73,6 +78,13 @@ const hideTooltip = () => {
   }
   isVisible.value = false;
 };
+
+onUnmounted(() => {
+  if (timer) {
+    clearTimeout(timer);
+    timer = null;
+  }
+});
 
 const placementClasses = computed(() => {
   switch (props.placement) {

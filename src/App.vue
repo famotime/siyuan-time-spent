@@ -41,9 +41,10 @@ const closeDashboard = () => {
 };
 
 const handleKeyDown = (e: KeyboardEvent) => {
+  if (e.defaultPrevented || e.isComposing) return;
   if (e.key === 'Escape' && isVisible.value) {
-    // 只有在顶层弹窗且没有其他嵌套弹窗打开时才关闭
-    const activeModals = document.querySelectorAll('.sy-summary-modal-mask');
+    // 只有在顶层弹窗且没有其他嵌套弹窗/面板/思源设置框打开时才关闭看板
+    const activeModals = document.querySelectorAll('.sy-summary-modal-mask, .sy-afk-card, #st-focus-panel, .b3-dialog');
     if (activeModals.length === 0) {
       closeDashboard();
     }

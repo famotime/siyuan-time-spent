@@ -19,6 +19,7 @@ import ReadyPanel from '../../src/components/Pomodoro/panels/ReadyPanel.vue'
 import RunningPanel from '../../src/components/Pomodoro/panels/RunningPanel.vue'
 import FocusPanelHeader from '../../src/components/Pomodoro/FocusPanelHeader.vue'
 import MobilePomodoroCard from '../../src/components/Pomodoro/MobilePomodoroCard.vue'
+import AfkPromptModal from '../../src/components/AfkPromptModal.vue'
 import CalendarView from '../../src/components/CalendarView.vue'
 
 const wrappers: ReturnType<typeof mount>[] = []
@@ -367,5 +368,46 @@ describe('MobilePomodoroCard stopwatch and break pending states', () => {
   it('未传 pomodoro prop 时降级显示 idle 态而不崩溃', () => {
     const wrapper = render(MobilePomodoroCard, {})
     expect(wrapper.exists()).toBe(true)
+  })
+})
+
+describe('AfkPromptModal countdown and input protection', () => {
+  it('用户输入备注时暂停自动倒计时，并在新离桌事件到来时重置为 25s', async () => {
+    vi.useFakeTimers()
+    const wrapper = render(AfkPromptModal, {
+      visible: true,
+      afkDurationSec: 900,
+      afkStartTime: 1000,
+      afkEndTime: 901000,
+    })
+
+    vi.advanceTimersByTime(5000)
+    await nextTick()
+    expect(wrapper.text()).toContain('20s')
+
+    const input = wrapper.get('input[type="text"]')
+    await input.trigger('focus')
+    await input.setValue('纸质书阅读')
+    vi.advanceTimersByTime(30000)
+    await nextTick()
+    expect(wrapper.emitted('select-break')).toBeUndefined()
+    expect(wrapper.text()).toContain('20s')
+
+    // 新的离桌事件覆盖到来时，即使弹窗仍打开也应重置倒计时
+    await wrapper.setProps({ afkStartTime: 2000000, afkEndTime: 2900000 })
+    await nextTick()
+    expect(wrapper.text()).toContain('25s')
+  })
+
+  it('支持 Escape 键关闭离桌归因弹窗', async () => {
+    const wrapper = render(AfkPromptModal, {
+      visible: true,
+      afkDurationSec: 600,
+      afkStartTime: 1000,
+      afkEndTime: 601000,
+    })
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await nextTick()
+    expect(wrapper.emitted('close')).toHaveLength(1)
   })
 })

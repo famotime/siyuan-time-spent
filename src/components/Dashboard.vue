@@ -176,7 +176,7 @@
           </div>
 
           <!-- Export Dropdown -->
-          <div class="relative">
+          <div ref="exportMenuRef" class="relative">
             <SyTooltip :content="t('exportTooltip')" placement="bottom">
               <button 
                 @click="isExportMenuOpen = !isExportMenuOpen" 
@@ -794,6 +794,14 @@ const handleMobileTabSwitch = (tab: 'today' | 'calendar' | 'stats') => {
 
 // 数据导出下拉状态
 const isExportMenuOpen = ref<boolean>(false);
+const exportMenuRef = ref<HTMLElement | null>(null);
+
+const handleExportOutsidePointerDown = (e: PointerEvent) => {
+  if (!isExportMenuOpen.value) return;
+  const target = e.target as Node | null;
+  if (target && exportMenuRef.value?.contains(target)) return;
+  isExportMenuOpen.value = false;
+};
 
 // Focus Goal State
 // 专注目标 CRUD：双写持久化与编辑态由 composable 提供
@@ -1075,25 +1083,37 @@ const showToast = (msg: string) => {
   }, 3500);
 };
 
-// 键盘快捷键监听
+// 键盘快捷键监听（弹出模态框或焦点在可编辑区时不拦截，避免误触与组合键劫持）
 const handleGlobalKeyDown = (e: KeyboardEvent) => {
-  // 如果焦点在输入框中，不触发单键快捷键
-  const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
-  if (tag === 'input' || tag === 'textarea') return;
+  if (e.defaultPrevented || e.isComposing) return;
+  if (e.key === 'Escape' && isExportMenuOpen.value) {
+    e.preventDefault();
+    e.stopPropagation();
+    isExportMenuOpen.value = false;
+    return;
+  }
+  if (isManualLogModalVisible.value || isAiModalVisible.value || isAfkModalVisible.value) {
+    return;
+  }
 
-  if (e.altKey && e.key === 'ArrowLeft') {
+  const target = e.target as HTMLElement | null;
+  if (target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), .protyle')) {
+    return;
+  }
+
+  if (e.altKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowLeft') {
     e.preventDefault();
     navigatePeriod(-1);
-  } else if (e.altKey && e.key === 'ArrowRight') {
+  } else if (e.altKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowRight') {
     e.preventDefault();
     navigatePeriod(1);
-  } else if (e.key === 't' || e.key === 'T') {
+  } else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 't' || e.key === 'T')) {
     e.preventDefault();
     jumpToToday();
-  } else if (e.key === 'r' || e.key === 'R') {
+  } else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'r' || e.key === 'R')) {
     e.preventDefault();
     handleRefreshData();
-  } else if (e.key === 's' || e.key === 'S') {
+  } else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 's' || e.key === 'S')) {
     e.preventDefault();
     handleOpenSetting();
   }
@@ -1103,6 +1123,7 @@ onMounted(async () => {
   checkMobileView();
   window.addEventListener('resize', checkMobileView);
   window.addEventListener('keydown', handleGlobalKeyDown);
+  document.addEventListener('pointerdown', handleExportOutsidePointerDown, true);
   window.addEventListener('siyuan-time-spent:afk-detected', onAfkDetected);
 
   loadDataForCurrentScope();
@@ -1113,6 +1134,7 @@ onMounted(async () => {
 onUnmounted(() => {
   window.removeEventListener('resize', checkMobileView);
   window.removeEventListener('keydown', handleGlobalKeyDown);
+  document.removeEventListener('pointerdown', handleExportOutsidePointerDown, true);
   window.removeEventListener('siyuan-time-spent:afk-detected', onAfkDetected);
   if (toastTimer) {
     clearTimeout(toastTimer);

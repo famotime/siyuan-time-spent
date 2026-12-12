@@ -56,6 +56,8 @@
             type="text" 
             v-model="customNote"
             :placeholder="t('afkCustomCategoryPlaceholder')"
+            @focus="isInputFocused = true"
+            @blur="isInputFocused = false"
             @keydown.enter="handleCustomSubmit"
             class="flex-1 h-7 px-2.5 rounded-lg border sy-divider bg-transparent sy-text-primary text-xs outline-none focus:border-indigo-500 transition-colors"
           />
@@ -95,7 +97,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onUnmounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { t } from '../i18n';
 
 const props = defineProps<{
@@ -113,31 +115,57 @@ const emit = defineEmits<{
 
 const remainingSeconds = ref(25);
 const customNote = ref('');
+const isInputFocused = ref(false);
 let timer: ReturnType<typeof setInterval> | null = null;
 
 const afkMinutes = computed(() => {
   return Math.max(1, Math.round(props.afkDurationSec / 60));
 });
 
-watch(() => props.visible, (val) => {
-  if (val) {
-    remainingSeconds.value = 25;
-    customNote.value = '';
-    if (timer) clearInterval(timer);
-    timer = setInterval(() => {
-      remainingSeconds.value--;
-      if (remainingSeconds.value <= 0) {
-        handleSelectBreak();
-      }
-    }, 1000);
-  } else {
-    if (timer) clearInterval(timer);
+const clearCountdown = () => {
+  if (timer) {
+    clearInterval(timer);
     timer = null;
   }
-}, { immediate: true });
+};
+
+watch(
+  () => [props.visible, props.afkStartTime, props.afkEndTime] as const,
+  ([val]) => {
+    clearCountdown();
+    if (val) {
+      remainingSeconds.value = 25;
+      customNote.value = '';
+      isInputFocused.value = false;
+      timer = setInterval(() => {
+        // 用户正在编辑自定义归因备注时暂停自动倒计时，防止输入被打断
+        if (isInputFocused.value || customNote.value.trim().length > 0) return;
+        remainingSeconds.value--;
+        if (remainingSeconds.value <= 0) {
+          handleSelectBreak();
+        }
+      }, 1000);
+    }
+  },
+  { immediate: true },
+);
+
+const handleKeydown = (e: KeyboardEvent) => {
+  if (!props.visible || e.defaultPrevented || e.isComposing) return;
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    handleClose();
+  }
+};
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeydown);
+});
 
 onUnmounted(() => {
-  if (timer) clearInterval(timer);
+  clearCountdown();
+  window.removeEventListener('keydown', handleKeydown);
 });
 
 const handleSelectOffline = () => {

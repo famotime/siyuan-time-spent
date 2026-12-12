@@ -156,6 +156,7 @@ export function getMonthNames(lang?: SupportedLang): string[] {
 
 let observer: MutationObserver | null = null;
 let pollTimer: any = null;
+let focusListener: (() => void) | null = null;
 
 /**
  * 初始化 i18n 监听器与状态绑定
@@ -194,12 +195,15 @@ export function initI18n(initialSetting: LangSetting = 'auto') {
     }, 2500);
   }
 
-  // 监听窗口聚焦即时刷新
-  window.addEventListener('focus', () => {
-    if (langSetting.value === 'auto') {
-      syncCurrentLang();
-    }
-  });
+  // 监听窗口聚焦即时刷新（保存具名引用以便 destroyI18n 移除）
+  if (!focusListener) {
+    focusListener = () => {
+      if (langSetting.value === 'auto') {
+        syncCurrentLang();
+      }
+    };
+    window.addEventListener('focus', focusListener);
+  }
 }
 
 /**
@@ -213,5 +217,9 @@ export function destroyI18n() {
   if (pollTimer) {
     clearInterval(pollTimer);
     pollTimer = null;
+  }
+  if (focusListener) {
+    window.removeEventListener('focus', focusListener);
+    focusListener = null;
   }
 }
