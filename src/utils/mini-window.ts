@@ -10,6 +10,7 @@ export interface MiniSyncState {
   displayText: string;
   state: string;
   uiPhase: string;
+  isBreakPending: boolean;
   isStopwatch: boolean;
   themeMode: 'light' | 'dark';
   alwaysOnTop: boolean;
@@ -23,6 +24,7 @@ export class MiniWindowManager {
   public alwaysOnTop: boolean = true;
   public isOpen: boolean = false;
   private broadcastTimer: any = null;
+  private savePositionTimer: ReturnType<typeof setTimeout> | null = null;
   private themeObserver: MutationObserver | null = null;
   private fallbackContainer: HTMLElement | null = null;
   private fallbackApp: any = null;
@@ -155,7 +157,19 @@ export class MiniWindowManager {
 
       const miniUrl = `${location.origin}/plugins/${this.plugin.name}/mini.html`;
       win.loadURL(miniUrl).catch((err: any) => {
-        Logger.warn('[siyuan-time-spent] Failed to load mini.html URL, trying file or fallback:', err);
+        Logger.warn('[siyuan-time-spent] Failed to load mini.html URL, falling back to DOM:', err);
+        if (!win.isDestroyed()) {
+          try {
+            win.destroy();
+          } catch {}
+        }
+        if (this.electronWindow === win) {
+          this.electronWindow = null;
+        }
+        this.isElectron = false;
+        if (this.isOpen) {
+          this.showFallbackDom();
+        }
       });
 
       win.on('moved', () => {
@@ -274,7 +288,13 @@ export class MiniWindowManager {
       this.plugin.settings.pomodoroMiniPosition.x = x;
       this.plugin.settings.pomodoroMiniPosition.y = y;
     }
-    void this.plugin.saveSettings();
+    if (this.savePositionTimer) {
+      clearTimeout(this.savePositionTimer);
+    }
+    this.savePositionTimer = setTimeout(() => {
+      this.savePositionTimer = null;
+      void this.plugin.saveSettings();
+    }, 300);
   }
 
   private getDisplayText(): string {
@@ -301,6 +321,7 @@ export class MiniWindowManager {
       displayText: this.getDisplayText(),
       state: p?.state.value ?? 'idle',
       uiPhase: p?.uiPhase.value ?? 'idle',
+      isBreakPending: !!p?.isBreakPending?.value,
       isStopwatch: !!p?.isStopwatch.value,
       themeMode: isDark ? 'dark' : 'light',
       alwaysOnTop: this.alwaysOnTop,
@@ -331,6 +352,11 @@ export class MiniWindowManager {
 
   public destroy() {
     this.stopBroadcastLoop();
+    if (this.savePositionTimer) {
+      clearTimeout(this.savePositionTimer);
+      this.savePositionTimer = null;
+      void this.plugin.saveSettings();
+    }
     if (this.themeObserver) {
       this.themeObserver.disconnect();
       this.themeObserver = null;

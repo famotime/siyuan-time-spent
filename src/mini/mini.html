@@ -145,6 +145,12 @@
     }
 
     /* 相位色温 */
+    .phase-idle {
+      color: #f1f5f9 !important;
+    }
+    body[data-theme="light"] .phase-idle {
+      color: #1e293b !important;
+    }
     .phase-focus {
       color: #f59e0b !important; /* 专注暖金色 */
     }
@@ -228,9 +234,11 @@
 
         // 相位类名
         timeDisplay.className = "time-display";
-        if (data.state === "paused") {
+        if (data.state === "idle" || data.uiPhase === "idle") {
+          timeDisplay.classList.add("phase-idle");
+        } else if (data.state === "paused") {
           timeDisplay.classList.add("phase-paused");
-        } else if (data.uiPhase === "shortBreak" || data.uiPhase === "longBreak" || data.uiPhase === "short-break" || data.uiPhase === "long-break") {
+        } else if (data.uiPhase === "short-break" || data.uiPhase === "long-break") {
           timeDisplay.classList.add("phase-break");
         } else {
           timeDisplay.classList.add("phase-focus");

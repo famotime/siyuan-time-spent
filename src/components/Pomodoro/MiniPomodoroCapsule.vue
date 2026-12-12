@@ -1,6 +1,5 @@
 <template>
   <div
-    v-if="visible"
     class="mini-pomodoro-dom-root"
     :style="capsuleStyle"
     :data-theme="themeMode"
@@ -74,7 +73,6 @@ const emit = defineEmits<{
   (e: 'positionChange', pos: { x: number; y: number }): void;
 }>();
 
-const visible = ref(true);
 const displayText = ref('25:00');
 const state = ref('idle');
 const uiPhase = ref('idle');
@@ -91,8 +89,9 @@ const capsuleStyle = computed(() => ({
 }));
 
 const phaseClass = computed(() => {
+  if (state.value === 'idle' || uiPhase.value === 'idle') return 'phase-idle';
   if (state.value === 'paused') return 'phase-paused';
-  if (uiPhase.value === 'shortBreak' || uiPhase.value === 'longBreak' || uiPhase.value === 'short-break' || uiPhase.value === 'long-break') {
+  if (uiPhase.value === 'short-break' || uiPhase.value === 'long-break') {
     return 'phase-break';
   }
   return 'phase-focus';
@@ -148,19 +147,15 @@ const startDrag = (e: MouseEvent | PointerEvent) => {
 
 const restore = () => {
   emit('restore');
-  channel?.postMessage({ type: 'ACTION', action: 'RESTORE' });
 };
 
 const togglePin = () => {
   isPinned.value = !isPinned.value;
   emit('togglePin');
-  channel?.postMessage({ type: 'ACTION', action: 'TOGGLE_PIN' });
 };
 
 const close = () => {
-  visible.value = false;
   emit('close');
-  channel?.postMessage({ type: 'ACTION', action: 'CLOSE' });
 };
 
 onMounted(() => {
@@ -327,6 +322,14 @@ onUnmounted(() => {
 
 .mini-pomodoro-dom-root:hover .time-display {
   transform: translateY(1px);
+}
+
+.phase-idle {
+  color: #f1f5f9 !important;
+}
+
+.mini-pomodoro-dom-root[data-theme="light"] .phase-idle {
+  color: #1e293b !important;
 }
 
 .phase-focus {

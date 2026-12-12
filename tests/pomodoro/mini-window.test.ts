@@ -134,6 +134,70 @@ describe('MiniWindowManager lifecycle and synchronization', () => {
     manager.destroy();
   });
 
+  it('fallback DOM 模式下点击置顶与关闭不会双倍触发且支持再次显示', async () => {
+    vi.useFakeTimers();
+    const postedMessages: any[] = [];
+    const origBC = globalThis.BroadcastChannel;
+    const channelListeners: Array<(e: any) => void> = [];
+    (globalThis as any).BroadcastChannel = class MockBC {
+      onmessage: ((e: any) => void) | null = null;
+      private listener: (e: any) => void;
+      constructor() {
+        this.listener = (e) => this.onmessage?.(e);
+        channelListeners.push(this.listener);
+      }
+      postMessage(msg: any) {
+        postedMessages.push(msg);
+        for (const fn of channelListeners) {
+          if (fn !== this.listener) fn({ data: msg });
+        }
+      }
+      close() {}
+    };
+
+    try {
+      const manager = new MiniWindowManager(mockPlugin);
+      manager.show();
+      const pinBtn = document.querySelector('.siyuan-pomodoro-mini-fallback-host .btn-action') as HTMLButtonElement;
+      expect(pinBtn).toBeTruthy();
+
+      // 单次点击置顶应仅切换一次 alwaysOnTop，而非双通道互相抵消
+      pinBtn.click();
+      expect(manager.alwaysOnTop).toBe(false);
+      expect(postedMessages.some((m) => m.type === 'ACTION')).toBe(false);
+
+      // 关闭后再次 show 应能正常显示胶囊内容
+      const closeBtn = document.querySelectorAll('.siyuan-pomodoro-mini-fallback-host .btn-action')[2] as HTMLButtonElement;
+      closeBtn.click();
+      expect(manager.isOpen).toBe(false);
+      manager.show();
+      expect(manager.isOpen).toBe(true);
+      expect(document.querySelector('.siyuan-pomodoro-mini-fallback-host .time-display')).toBeTruthy();
+
+      manager.destroy();
+    } finally {
+      (globalThis as any).BroadcastChannel = origBC;
+    }
+  });
+
+  it('拖拽保存坐标防抖且 idle 态显示中性色类', async () => {
+    vi.useFakeTimers();
+    mockPlugin.pomodoroManager.state.value = 'idle';
+    mockPlugin.pomodoroManager.uiPhase.value = 'idle';
+    const wrapper = render(MiniPomodoroCapsule, { initialX: 100, initialY: 100 });
+    expect(wrapper.find('.time-display').classes()).toContain('phase-idle');
+
+    const manager = new MiniWindowManager(mockPlugin);
+    (manager as any).savePosition(10, 20);
+    (manager as any).savePosition(30, 40);
+    expect(mockPlugin.saveSettings).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(350);
+    expect(mockPlugin.saveSettings).toHaveBeenCalledTimes(1);
+    expect(mockPlugin.settings.pomodoroMiniPosition).toEqual({ x: 30, y: 40 });
+    manager.destroy();
+  });
+
   it('formatPomodoroDisplayText 与 MiniWindowManager 主题口径一致', () => {
     expect(formatPomodoroDisplayText({
       state: 'idle',
