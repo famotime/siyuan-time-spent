@@ -204,7 +204,9 @@ export class AIService {
 
     // 超时控制与外部中止信号组合
     const controller = new AbortController();
+    let timedOut = false;
     const timer = setTimeout(() => {
+      timedOut = true;
       controller.abort();
     }, timeoutSeconds * 1000);
 
@@ -251,14 +253,15 @@ export class AIService {
         throw new Error(`HTTP ${response.status}: ${errDetail || response.statusText}`);
       }
 
-      // 处理流式响应
+      // 处理流式响应（一旦读取过 response.body，不再回退调用 response.json() 以免触发 stream already read）
       if (response.body) {
         const reader = response.body.getReader();
         const decoder = new TextDecoder("utf-8");
         let accumulated = "";
         let buffer = "";
+        let streamDone = false;
 
-        while (true) {
+        while (!streamDone) {
           if (controller.signal.aborted) {
             await reader.cancel().catch(() => {});
             break;
@@ -275,7 +278,10 @@ export class AIService {
             if (!trimmed || !trimmed.startsWith("data:")) continue;
 
             const dataStr = trimmed.replace(/^data:\s*/, "");
-            if (dataStr === "[DONE]") break;
+            if (dataStr === "[DONE]") {
+              streamDone = true;
+              break;
+            }
 
             try {
               const parsed = JSON.parse(dataStr);
@@ -295,9 +301,10 @@ export class AIService {
         if (accumulated.trim()) {
           return accumulated;
         }
+        throw new Error("EMPTY_AI_RESPONSE");
       }
 
-      // 如果未进入流式或流式为空，尝试 fallback 读取 json
+      // 非流式响应体为空时读取完整 JSON
       const fallbackData = await response.json();
       const content = fallbackData.choices?.[0]?.message?.content || "";
       if (onChunk && content) {
@@ -306,7 +313,10 @@ export class AIService {
       return content;
     } catch (err: any) {
       if (err.name === "AbortError") {
-        const abortErr = new Error(`请求超时（限制 ${timeoutSeconds} 秒）或已被手动取消`);
+        const msg = timedOut
+          ? `请求超时（限制 ${timeoutSeconds} 秒）`
+          : "请求已被手动取消";
+        const abortErr = new Error(msg);
         abortErr.name = "AbortError";
         throw abortErr;
       }

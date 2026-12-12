@@ -118,12 +118,22 @@
           </span>
         </div>
 
-        <button
-          @click="handleSkipBreak"
-          class="px-3.5 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl shadow-xs transition-all cursor-pointer"
-        >
-          {{ t('pomodoroSkipBreak') }}
-        </button>
+        <div class="flex items-center gap-1.5">
+          <button
+            v-if="isBreakPending"
+            @click="handleStartBreak"
+            class="px-3.5 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl shadow-xs transition-all cursor-pointer"
+          >
+            {{ t('pomodoroStartBreak') }}
+          </button>
+          <button
+            @click="handleSkipBreak"
+            class="px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all cursor-pointer"
+            :class="isBreakPending ? 'sy-btn-secondary sy-text-secondary' : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs'"
+          >
+            {{ t('pomodoroSkipBreak') }}
+          </button>
+        </div>
       </div>
 
       <!-- Break Progress Bar -->
@@ -143,12 +153,13 @@ import type { PomodoroManager } from '../../utils/pomodoro';
 import { t } from '../../i18n';
 
 const props = defineProps<{
-  pomodoro: PomodoroManager;
+  pomodoro?: PomodoroManager;
 }>();
 
 const selectedMin = ref(25);
 
 const state = computed(() => props.pomodoro?.state.value ?? 'idle');
+const isBreakPending = computed(() => !!props.pomodoro?.isBreakPending?.value);
 
 const stateColorDot = computed(() => {
   switch (state.value) {
@@ -178,29 +189,31 @@ const stateLabel = computed(() => {
 });
 
 const formattedTimer = computed(() => {
-  const sec = props.pomodoro.remainingSeconds.value;
+  const sec = props.pomodoro?.isStopwatch?.value
+    ? (props.pomodoro?.elapsedSeconds?.value ?? 0)
+    : (props.pomodoro?.remainingSeconds?.value ?? 0);
   const m = Math.floor(sec / 60);
   const s = sec % 60;
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 });
 
 const formattedBreakTimer = computed(() => {
-  const sec = props.pomodoro.breakRemainingSeconds.value;
+  const sec = props.pomodoro?.breakRemainingSeconds?.value ?? 0;
   const m = Math.floor(sec / 60);
   const s = sec % 60;
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 });
 
 const progressPercent = computed(() => {
-  const total = props.pomodoro.totalSeconds.value || 1;
-  const remaining = props.pomodoro.remainingSeconds.value;
+  const total = props.pomodoro?.totalSeconds?.value || 1;
+  const remaining = props.pomodoro?.remainingSeconds?.value ?? 0;
   const elapsed = Math.max(0, total - remaining);
   return Math.min(100, Math.max(0, (elapsed / total) * 100));
 });
 
 const breakProgressPercent = computed(() => {
-  const total = props.pomodoro.breakTotalSeconds.value || 1;
-  const remaining = props.pomodoro.breakRemainingSeconds.value;
+  const total = props.pomodoro?.breakTotalSeconds?.value || 1;
+  const remaining = props.pomodoro?.breakRemainingSeconds?.value ?? 0;
   const elapsed = Math.max(0, total - remaining);
   return Math.min(100, Math.max(0, (elapsed / total) * 100));
 });
@@ -227,6 +240,10 @@ const handleDiscard = () => {
 
 const handleSkipBreak = () => {
   props.pomodoro?.skipBreak();
+};
+
+const handleStartBreak = () => {
+  props.pomodoro?.startBreakCountdown?.();
 };
 </script>
 

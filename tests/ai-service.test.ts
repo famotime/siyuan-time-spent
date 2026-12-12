@@ -150,4 +150,47 @@ describe('AIService.generateSummary', () => {
     expect(result).toBe('非流式摘要')
     expect(removeSpy).toHaveBeenCalledTimes(1)
   })
+
+  it('流式响应内容为空时抛出 EMPTY_AI_RESPONSE 而非二次读流崩溃', async () => {
+    const encoder = new TextEncoder()
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode('data: {"choices":[{"delta":{}}]}\n\n'))
+        controller.enqueue(encoder.encode('data: [DONE]\n\n'))
+        controller.close()
+      },
+    })
+    globalThis.fetch = vi.fn().mockResolvedValue(new Response(stream, { status: 200 }))
+
+    const plugin = {
+      getActiveAiConfig: () => ({ apiKey: 'sk-test', baseUrl: 'https://api.example.com' }),
+    } as any
+
+    await expect(AIService.generateSummary({
+      plugin,
+      logs: [],
+      scopeTitle: 'Today',
+      scopeType: 'day',
+    })).rejects.toThrow('EMPTY_AI_RESPONSE')
+  })
+
+  it('区分外部取消与超时 AbortError 提示', async () => {
+    const externalController = new AbortController()
+    externalController.abort()
+    globalThis.fetch = vi.fn().mockImplementation((_url, init: RequestInit) => {
+      return Promise.reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }))
+    })
+
+    const plugin = {
+      getActiveAiConfig: () => ({ apiKey: 'sk-test', baseUrl: 'https://api.example.com', requestTimeoutSeconds: 15 }),
+    } as any
+
+    await expect(AIService.generateSummary({
+      plugin,
+      logs: [],
+      scopeTitle: 'Today',
+      scopeType: 'day',
+      signal: externalController.signal,
+    })).rejects.toThrow('请求已被手动取消')
+  })
 })

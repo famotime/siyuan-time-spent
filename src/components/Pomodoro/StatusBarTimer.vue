@@ -23,6 +23,7 @@
       :is-open="isOpen"
       :active-form="currentForm"
       :intensity="intensity"
+      :allow-ambient="allowAmbient"
       :reduced="reduced"
       :wheel-enabled="wheelEnabled"
       :interruption-enabled="interruptionEnabled"
@@ -110,6 +111,7 @@ const settings = () => {
 }
 const {
   intensity,
+  allowAmbient,
   reduced,
 } = useReducedMotion(settings)
 const smartEnabled = computed(() => false)

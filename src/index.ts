@@ -59,6 +59,7 @@ export default class TimeSpentPlugin extends Plugin {
   public pomodoroManager: PomodoroManager;
   public miniWindowManager: MiniWindowManager;
   private _statusBarApp: any = null;
+  private _statusBarItemEl: HTMLElement | null = null;
   private _topBarPomodoroItem: any = null;
   private _headlessHost: HTMLElement | null = null;
   public settings: PluginSettings = { ...DEFAULT_SETTINGS };
@@ -178,7 +179,34 @@ export default class TimeSpentPlugin extends Plugin {
     window.addEventListener("siyuan-time-spent:start-focus", this._onStartFocusRequest);
   }
 
+  public destroyStatusBarTimer() {
+    if (this._statusBarApp) {
+      try {
+        this._statusBarApp.unmount();
+      } catch (e) {
+        Logger.error("Failed to unmount status bar timer:", e);
+      }
+      this._statusBarApp = null;
+    }
+    if (this._headlessHost && this._headlessHost.parentNode) {
+      this._headlessHost.parentNode.removeChild(this._headlessHost);
+      this._headlessHost = null;
+    }
+    if (this._statusBarItemEl) {
+      if (this._statusBarItemEl.parentNode) {
+        this._statusBarItemEl.parentNode.removeChild(this._statusBarItemEl);
+      }
+      const icons = (this as any).statusBarIcons;
+      if (Array.isArray(icons)) {
+        const idx = icons.indexOf(this._statusBarItemEl);
+        if (idx > -1) icons.splice(idx, 1);
+      }
+      this._statusBarItemEl = null;
+    }
+  }
+
   public initStatusBarTimer() {
+    this.destroyStatusBarTimer();
     try {
       if (this.settings.enableStatusBarTimer !== false) {
         const statusElement = document.createElement("div");
@@ -194,6 +222,7 @@ export default class TimeSpentPlugin extends Plugin {
           });
           app.mount(statusItem);
           this._statusBarApp = app;
+          this._statusBarItemEl = statusItem;
         }
       } else {
         // 无底栏常驻胶囊时，挂载隐藏宿主以保证 FocusPanel、快捷键与小窗联动正常
@@ -218,14 +247,7 @@ export default class TimeSpentPlugin extends Plugin {
       this.miniWindowManager.destroy();
     }
     this.removeTopBarPomodoro();
-    if (this._headlessHost && this._headlessHost.parentNode) {
-      this._headlessHost.parentNode.removeChild(this._headlessHost);
-      this._headlessHost = null;
-    }
-    if (this._statusBarApp) {
-      this._statusBarApp.unmount();
-      this._statusBarApp = null;
-    }
+    this.destroyStatusBarTimer();
     if (this.pomodoroManager) {
       this.pomodoroManager.discard();
     }

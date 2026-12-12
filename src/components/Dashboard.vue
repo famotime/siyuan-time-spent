@@ -389,7 +389,7 @@
         <!-- 移动端 Tab 1: 【今日概览】 -->
         <main v-if="mobileTab === 'today'" class="flex-1 flex flex-col gap-3 min-h-0 overflow-y-auto">
           <!-- 紧凑番茄钟卡片 -->
-          <MobilePomodoroCard />
+          <MobilePomodoroCard v-if="plugin?.pomodoroManager" :pomodoro="plugin.pomodoroManager" />
 
           <!-- 今日核心 KPI 胶囊卡片 -->
           <div class="grid grid-cols-2 gap-2.5">

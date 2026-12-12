@@ -18,6 +18,7 @@ import BreakPanel from '../../src/components/Pomodoro/panels/BreakPanel.vue'
 import ReadyPanel from '../../src/components/Pomodoro/panels/ReadyPanel.vue'
 import RunningPanel from '../../src/components/Pomodoro/panels/RunningPanel.vue'
 import FocusPanelHeader from '../../src/components/Pomodoro/FocusPanelHeader.vue'
+import MobilePomodoroCard from '../../src/components/Pomodoro/MobilePomodoroCard.vue'
 import CalendarView from '../../src/components/CalendarView.vue'
 
 const wrappers: ReturnType<typeof mount>[] = []
@@ -330,5 +331,41 @@ describe('CalendarView Pomodoro mark and idle time formatting', () => {
     // Idle time should be formatted into minutes/seconds instead of raw seconds
     expect(text).toContain('10分')
     expect(text).not.toContain('600s')
+  })
+})
+
+describe('MobilePomodoroCard stopwatch and break pending states', () => {
+  it('正计时模式显示 elapsedSeconds 且休息挂起态展示开始休息按钮', async () => {
+    const startBreakCountdown = vi.fn()
+    const pomodoro = {
+      state: ref<'idle' | 'running' | 'paused' | 'break'>('running'),
+      isStopwatch: ref(true),
+      isBreakPending: ref(false),
+      elapsedSeconds: ref(125),
+      remainingSeconds: ref(1500),
+      totalSeconds: ref(1500),
+      targetMinutes: ref(25),
+      breakRemainingSeconds: ref(300),
+      breakTotalSeconds: ref(300),
+      startBreakCountdown,
+      skipBreak: vi.fn(),
+    } as any
+
+    const wrapper = render(MobilePomodoroCard, { pomodoro })
+    expect(wrapper.text()).toContain('02:05')
+
+    pomodoro.state.value = 'break'
+    pomodoro.isBreakPending.value = true
+    await nextTick()
+
+    const startBreakBtn = wrapper.findAll('button').find((b) => b.text().includes('开始休息'))
+    expect(startBreakBtn).toBeDefined()
+    await startBreakBtn!.trigger('click')
+    expect(startBreakCountdown).toHaveBeenCalledTimes(1)
+  })
+
+  it('未传 pomodoro prop 时降级显示 idle 态而不崩溃', () => {
+    const wrapper = render(MobilePomodoroCard, {})
+    expect(wrapper.exists()).toBe(true)
   })
 })
