@@ -88,4 +88,50 @@ describe('CalendarView', () => {
     expect(monthWrapper.findAll('.month-cell')).toHaveLength(42)
     monthWrapper.unmount()
   })
+
+  it('快速切换视图时丢弃过期的计划块 SQL 响应', async () => {
+    let resolveSlow!: (v: any[]) => void
+    vi.mocked(api.sql)
+      .mockImplementationOnce(() => new Promise((r) => {
+        resolveSlow = r
+      }))
+      .mockResolvedValueOnce([
+        {
+          id: 'plan-new',
+          root_id: 'doc-new',
+          content: '新视图任务',
+          markdown: '- [ ] 新视图任务',
+          plan: '2026-12-13T09:00/30',
+        },
+      ] as any)
+
+    const wrapper = mount(CalendarView, {
+      props: {
+        logs: [],
+        dayMap: {},
+        mode: 'day',
+        currentDate: new Date(2026, 11, 12),
+      },
+    })
+
+    await wrapper.setProps({ currentDate: new Date(2026, 11, 13) })
+    await Promise.resolve()
+    await Promise.resolve()
+
+    resolveSlow([
+      {
+        id: 'plan-old',
+        root_id: 'doc-old',
+        content: '过期旧任务',
+        markdown: '- [ ] 过期旧任务',
+        plan: '2026-12-12T09:00/30',
+      },
+    ])
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(wrapper.text()).toContain('新视图任务')
+    expect(wrapper.text()).not.toContain('过期旧任务')
+    wrapper.unmount()
+  })
 })

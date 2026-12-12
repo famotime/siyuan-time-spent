@@ -19,25 +19,35 @@ export const docMetas = ref<Record<string, DocMetaInfo>>({});
 export const notebookNames = ref<Record<string, string>>({});
 
 let hasLoadedNotebooks = false;
+let loadNotebooksPromise: Promise<void> | null = null;
+let cacheEpoch = 0;
 
 /**
- * 缓存所有笔记本的 ID 与名称映射
+ * 缓存所有笔记本的 ID 与名称映射（并发去重，带 epoch 隔离）
  */
 export async function loadNotebooks(): Promise<void> {
   if (hasLoadedNotebooks) return;
-  try {
-    const res: any = await fetchSyncPost('/api/notebook/lsNotebooks', {});
-    if (res && res.code === 0 && res.data && Array.isArray(res.data.notebooks)) {
-      for (const nb of res.data.notebooks) {
-        if (nb && nb.id) {
-          notebookNames.value[nb.id] = nb.name || nb.id;
+  if (loadNotebooksPromise) return loadNotebooksPromise;
+  const epoch = cacheEpoch;
+  loadNotebooksPromise = (async () => {
+    try {
+      const res: any = await fetchSyncPost('/api/notebook/lsNotebooks', {});
+      if (epoch !== cacheEpoch) return;
+      if (res && res.code === 0 && res.data && Array.isArray(res.data.notebooks)) {
+        for (const nb of res.data.notebooks) {
+          if (nb && nb.id) {
+            notebookNames.value[nb.id] = nb.name || nb.id;
+          }
         }
+        hasLoadedNotebooks = true;
       }
-      hasLoadedNotebooks = true;
+    } catch (err) {
+      Logger.error('Failed to load notebooks:', err);
+    } finally {
+      loadNotebooksPromise = null;
     }
-  } catch (err) {
-    Logger.error('Failed to load notebooks:', err);
-  }
+  })();
+  return loadNotebooksPromise;
 }
 
 /**
@@ -76,9 +86,10 @@ function applyDocMeta(
   };
 }
 
-async function fetchSingleDocMetaFallback(id: string): Promise<void> {
+async function fetchSingleDocMetaFallback(id: string, epoch: number): Promise<void> {
   try {
     const block = await getBlockByID(id);
+    if (epoch !== cacheEpoch) return;
     applyDocMeta(
       id,
       block?.content || id,
@@ -87,6 +98,7 @@ async function fetchSingleDocMetaFallback(id: string): Promise<void> {
       parseTags((block as any)?.tag),
     );
   } catch {
+    if (epoch !== cacheEpoch) return;
     docTitles.value[id] = id;
     docMetas.value[id] = {
       id,
@@ -103,9 +115,11 @@ async function flushBatch() {
   if (batchQueue.length === 0) return;
   const currentBatch = [...new Set(batchQueue)];
   batchQueue = [];
+  const epoch = cacheEpoch;
 
   try {
     await loadNotebooks();
+    if (epoch !== cacheEpoch) return;
 
     // 构建 SQL 批量查询，包含 box (笔记本)、hpath (层级路径) 和 tag (标签)
     const CHUNK_SIZE = 100;
@@ -115,6 +129,7 @@ async function flushBatch() {
       const stmt = `SELECT id, content, box, hpath, tag FROM blocks WHERE id IN (${idList})`;
 
       const res: any = await fetchSyncPost('/api/query/sql', { stmt });
+      if (epoch !== cacheEpoch) return;
       const foundIds = new Set<string>();
       if (res && res.code === 0 && Array.isArray(res.data)) {
         for (const row of res.data) {
@@ -134,17 +149,22 @@ async function flushBatch() {
       // 未匹配到的文档块回退或降级
       for (const id of chunk) {
         if (!foundIds.has(id)) {
-          await fetchSingleDocMetaFallback(id);
+          await fetchSingleDocMetaFallback(id, epoch);
         }
-        pendingDocIds.delete(id);
+        if (epoch === cacheEpoch) {
+          pendingDocIds.delete(id);
+        }
       }
     }
   } catch (err) {
     Logger.error('Failed to batch fetch titles via SQL:', err);
     // 发生异常时单条降级兜底
     for (const id of currentBatch) {
-      await fetchSingleDocMetaFallback(id);
-      pendingDocIds.delete(id);
+      if (epoch !== cacheEpoch) return;
+      await fetchSingleDocMetaFallback(id, epoch);
+      if (epoch === cacheEpoch) {
+        pendingDocIds.delete(id);
+      }
     }
   }
 }
@@ -153,10 +173,12 @@ async function flushBatch() {
  * 清空标题与元数据缓存（供测试或工作区重置使用）
  */
 export function resetTitleCache(): void {
+  cacheEpoch += 1;
   docTitles.value = {};
   docMetas.value = {};
   notebookNames.value = {};
   hasLoadedNotebooks = false;
+  loadNotebooksPromise = null;
   pendingDocIds.clear();
   batchQueue = [];
   if (batchTimer) {

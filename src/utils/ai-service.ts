@@ -10,7 +10,7 @@ export interface AISummaryRequestOptions {
   plugin: TimeSpentPlugin;
   logs: TimeLog[];
   scopeTitle: string;
-  scopeType: "day" | "week" | "month";
+  scopeType: "day" | "week" | "month" | "year";
   focusGoal?: string;
   signal?: AbortSignal;
   onChunk?: (delta: string, accumulated: string) => void;
@@ -35,7 +35,7 @@ const PROMPT_TEMPLATES: Record<"en_US" | "zh_CN", PromptLocaleTemplate> = {
   en_US: {
     lang: "en_US",
     unknownDoc: "Unknown Document",
-    scopeLabels: { day: "Today", week: "This Week", month: "This Month" },
+    scopeLabels: { day: "Today", week: "This Week", month: "This Month", year: "This Year" },
     defaultScopeLabel: "Period",
     formatPeriodLine: (title, label) => `[Review Period]: ${title} (${label})\n`,
     formatTotalsLine: (total, count, idle) =>
@@ -72,7 +72,7 @@ Principles:
   zh_CN: {
     lang: "zh_CN",
     unknownDoc: "未知文档",
-    scopeLabels: { day: "今日", week: "本周", month: "本月" },
+    scopeLabels: { day: "今日", week: "本周", month: "本月", year: "今年" },
     defaultScopeLabel: "统计周期",
     formatPeriodLine: (title, label) => `【统计周期】: ${title} (${label})\n`,
     formatTotalsLine: (total, count, idle) =>
@@ -131,7 +131,7 @@ export class AIService {
   public static buildPrompt(
     logs: TimeLog[],
     scopeTitle: string,
-    scopeType: "day" | "week" | "month",
+    scopeType: "day" | "week" | "month" | "year",
     focusGoal?: string
   ): { systemPrompt: string; userPrompt: string } {
     const tpl = PROMPT_TEMPLATES[currentLang.value === "en_US" ? "en_US" : "zh_CN"];

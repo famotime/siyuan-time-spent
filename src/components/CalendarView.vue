@@ -434,8 +434,10 @@ const openDoc = (docId: string) => {
 // ==================== 拾事时间块联动 (PLANNED VS ACTUAL) ====================
 const showPlannedBlocks = ref(true);
 const plannedTasks = ref<PlannedTaskBlock[]>([]);
+let plannedTasksReqSeq = 0;
 
 const loadPlannedTasks = async () => {
+  const reqId = ++plannedTasksReqSeq;
   if (!showPlannedBlocks.value) {
     plannedTasks.value = [];
     return;
@@ -445,6 +447,7 @@ const loadPlannedTasks = async () => {
       ? weekDays.value.map((d) => d.dateStr)
       : [selectedDateKey.value];
     const rows = await sql(buildPlannedTasksSql(dates));
+    if (reqId !== plannedTasksReqSeq) return;
     const parsed: PlannedTaskBlock[] = [];
     for (const row of rows || []) {
       const item = parsePlannedTaskRow(row);
@@ -454,7 +457,9 @@ const loadPlannedTasks = async () => {
     }
     plannedTasks.value = parsed;
   } catch {
-    plannedTasks.value = [];
+    if (reqId === plannedTasksReqSeq) {
+      plannedTasks.value = [];
+    }
   }
 };
 

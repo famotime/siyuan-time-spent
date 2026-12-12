@@ -742,8 +742,19 @@ const handleAfkBreak = () => {
   isAfkModalVisible.value = false;
 };
 
+// 移动端多栏导航与自适应（初始化阶段同步判定初始视图，避免 onMounted 改写引发双发请求）
+const detectMobileState = () => {
+  try {
+    if (plugin?.isMobile) return true;
+  } catch {}
+  return typeof window !== 'undefined' && window.innerWidth <= 768;
+};
+
+const isMobileView = ref(detectMobileState());
+const mobileTab = ref<'today' | 'calendar' | 'stats'>('today');
+
 // State
-const calendarMode = ref<'day' | 'week' | 'month' | 'year'>('week');
+const calendarMode = ref<'day' | 'week' | 'month' | 'year'>(isMobileView.value ? 'day' : 'week');
 const currentDate = ref<Date>(new Date());
 const {
   activeLogs,
@@ -753,18 +764,8 @@ const {
 } = useScopeData({ plugin, currentDate, calendarMode, toast: (msg) => showToast(msg) });
 const toastMessage = ref<string>('');
 
-// 移动端多栏导航与自适应
-const isMobileView = ref(false);
-const mobileTab = ref<'today' | 'calendar' | 'stats'>('today');
-
 const checkMobileView = () => {
-  try {
-    if (plugin?.isMobile) {
-      isMobileView.value = true;
-      return;
-    }
-  } catch {}
-  isMobileView.value = window.innerWidth <= 768;
+  isMobileView.value = detectMobileState();
 };
 
 const handleMobileTabSwitch = (tab: 'today' | 'calendar' | 'stats') => {
@@ -1103,11 +1104,6 @@ onMounted(async () => {
   window.addEventListener('resize', checkMobileView);
   window.addEventListener('keydown', handleGlobalKeyDown);
   window.addEventListener('siyuan-time-spent:afk-detected', onAfkDetected);
-
-  if (isMobileView.value) {
-    calendarMode.value = 'day';
-    currentDate.value = new Date();
-  }
 
   loadDataForCurrentScope();
   // 载入持久化的专注目标（localStorage 为先，插件侧兜底）

@@ -59,6 +59,9 @@ describe('AIService.buildPrompt', () => {
     const withoutGoal = AIService.buildPrompt(logs, 'Today', 'day')
     expect(withoutGoal.userPrompt).toContain('(Today)')
     expect(withoutGoal.userPrompt).toContain('### Efficiency Overview')
+
+    const yearScope = AIService.buildPrompt(logs, '2026', 'year')
+    expect(yearScope.userPrompt).toContain('(This Year)')
   })
 })
 

@@ -116,4 +116,32 @@ describe('title-cache', () => {
     expect(docTitles.value.a).toBe('Doc A')
     expect(docTitles.value.b).toBe('Doc B')
   })
+
+  it('resetTitleCache 递增 epoch 后丢弃在途旧请求的回写并去重并发 loadNotebooks', async () => {
+    let resolveSql!: (v: any) => void
+    let notebooksCalls = 0
+    vi.spyOn(siyuan, 'fetchSyncPost').mockImplementation(async (url: string) => {
+      if (url === '/api/notebook/lsNotebooks') {
+        notebooksCalls++
+        return { code: 0, data: { notebooks: [{ id: 'nb1', name: 'NB1' }] } } as any
+      }
+      return await new Promise((r) => {
+        resolveSql = r
+      }) as any
+    })
+
+    const p1 = fetchDocTitles(['stale-doc'])
+    await vi.waitFor(() => expect(resolveSql).toBeTypeOf('function'))
+    // 在途 SQL 查询未完成时触发 resetTitleCache
+    resetTitleCache()
+
+    resolveSql({
+      code: 0,
+      data: [{ id: 'stale-doc', content: '过期标题', box: 'nb1', hpath: '/过期', tag: '' }],
+    })
+    await p1
+
+    expect(notebooksCalls).toBe(1)
+    expect(docTitles.value['stale-doc']).toBeUndefined()
+  })
 })

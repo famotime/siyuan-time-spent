@@ -56,7 +56,7 @@
       <div class="p-5 sm:p-6 overflow-y-auto flex-1 min-h-[260px] max-h-[calc(88vh-140px)] sy-body-bg">
         
         <!-- Case 1: 未配置 AI 服务 -->
-        <div v-if="noConfigError" class="flex flex-col items-center justify-center py-10 text-center gap-4">
+        <div v-if="summaryStatus === 'no-config'" class="flex flex-col items-center justify-center py-10 text-center gap-4">
           <div class="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500 mb-1">
             <svg class="w-8 h-8 sy-wire-icon" style="fill: none !important;" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
@@ -74,7 +74,7 @@
         </div>
 
         <!-- Case 2: 发生网络或接口错误 -->
-        <div v-else-if="errorMessage" class="flex flex-col items-center justify-center py-8 text-center gap-3">
+        <div v-else-if="summaryStatus === 'error'" class="flex flex-col items-center justify-center py-8 text-center gap-3">
           <div class="w-14 h-14 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-500">
             <svg class="w-7 h-7 sy-wire-icon" style="fill: none !important;" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="10" />
@@ -101,7 +101,7 @@
         </div>
 
         <!-- Case 3: 思考生成中 (前置等待骨架) -->
-        <div v-else-if="loading && !summaryMarkdown" class="flex flex-col items-center justify-center py-12 gap-4">
+        <div v-else-if="summaryStatus === 'connecting'" class="flex flex-col items-center justify-center py-12 gap-4">
           <div class="relative w-12 h-12 flex items-center justify-center">
             <div class="absolute inset-0 rounded-full border-2 border-indigo-500/20 border-t-indigo-500 animate-spin"></div>
             <svg class="w-6 h-6 text-indigo-500 animate-pulse sy-wire-icon" style="fill: none !important;" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -213,7 +213,7 @@ const props = defineProps<{
   plugin: TimeSpentPlugin;
   logs: TimeLog[];
   scopeTitle: string;
-  scopeType: 'day' | 'week' | 'month';
+  scopeType: 'day' | 'week' | 'month' | 'year';
   focusGoal?: string;
 }>();
 
@@ -221,12 +221,15 @@ const emit = defineEmits<{
   (e: 'close'): void;
 }>();
 
-const loading = ref(false);
+type SummaryStatus = 'idle' | 'no-config' | 'connecting' | 'streaming' | 'done' | 'error';
+
+const summaryStatus = ref<SummaryStatus>('idle');
+const loading = computed(() => summaryStatus.value === 'connecting' || summaryStatus.value === 'streaming');
 const summaryMarkdown = ref('');
 const errorMessage = ref('');
-const noConfigError = ref(false);
 const copySuccess = ref(false);
 const isSavingDoc = ref(false);
+let copySuccessTimer: ReturnType<typeof setTimeout> | null = null;
 
 const currentModel = computed(() => {
   if (!props.plugin) return '';
@@ -248,13 +251,26 @@ const cancelActiveSummary = () => {
   }
 };
 
+const clearCopySuccessTimer = () => {
+  if (copySuccessTimer) {
+    clearTimeout(copySuccessTimer);
+    copySuccessTimer = null;
+  }
+};
+
 // 生成总结
 const generateSummary = async () => {
   if (!props.plugin) return;
 
+  clearCopySuccessTimer();
+  copySuccess.value = false;
+
   const cfg = props.plugin.getActiveAiConfig();
   if (!cfg.apiKey || !cfg.baseUrl) {
-    noConfigError.value = true;
+    cancelActiveSummary();
+    summaryRequestSeq++;
+    summaryStatus.value = 'no-config';
+    summaryMarkdown.value = '';
     errorMessage.value = '';
     return;
   }
@@ -264,9 +280,8 @@ const generateSummary = async () => {
   const controller = new AbortController();
   activeAbortController = controller;
 
-  noConfigError.value = false;
+  summaryStatus.value = 'connecting';
   errorMessage.value = '';
-  loading.value = true;
   summaryMarkdown.value = '';
 
   try {
@@ -279,25 +294,31 @@ const generateSummary = async () => {
       signal: controller.signal,
       onChunk: (_delta, accumulated) => {
         if (reqId === summaryRequestSeq && !controller.signal.aborted) {
+          summaryStatus.value = 'streaming';
           summaryMarkdown.value = accumulated;
         }
       },
     });
+    if (reqId === summaryRequestSeq && !controller.signal.aborted) {
+      summaryStatus.value = summaryMarkdown.value.trim() ? 'done' : 'error';
+      if (summaryStatus.value === 'error' && !errorMessage.value) {
+        errorMessage.value = 'EMPTY_AI_RESPONSE';
+      }
+    }
   } catch (err: any) {
     if (reqId !== summaryRequestSeq || controller.signal.aborted) {
       return;
     }
     if (err.message === 'NO_API_KEY' || err.message === 'NO_BASE_URL') {
-      noConfigError.value = true;
+      summaryStatus.value = 'no-config';
+      errorMessage.value = '';
     } else {
+      summaryStatus.value = 'error';
       errorMessage.value = err.message || '未知错误';
     }
   } finally {
-    if (reqId === summaryRequestSeq) {
-      loading.value = false;
-      if (activeAbortController === controller) {
-        activeAbortController = null;
-      }
+    if (reqId === summaryRequestSeq && activeAbortController === controller) {
+      activeAbortController = null;
     }
   }
 };
@@ -307,8 +328,10 @@ const copySummary = async () => {
   try {
     await navigator.clipboard.writeText(summaryMarkdown.value);
     copySuccess.value = true;
-    setTimeout(() => {
+    clearCopySuccessTimer();
+    copySuccessTimer = setTimeout(() => {
       copySuccess.value = false;
+      copySuccessTimer = null;
     }, 2000);
   } catch (err) {
     console.error('Failed to copy summary:', err);
@@ -366,13 +389,17 @@ watch(() => props.visible, (newVal) => {
     generateSummary();
   } else {
     cancelActiveSummary();
-    loading.value = false;
+    summaryRequestSeq++;
+    clearCopySuccessTimer();
+    copySuccess.value = false;
+    summaryStatus.value = 'idle';
     errorMessage.value = '';
   }
 });
 
 onUnmounted(() => {
   cancelActiveSummary();
+  clearCopySuccessTimer();
 });
 </script>
 

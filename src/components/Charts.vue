@@ -111,7 +111,7 @@ use([
 const props = withDefaults(
   defineProps<{
     logs: TimeLog[];
-    scopeType: 'day' | 'week' | 'month';
+    scopeType: 'day' | 'week' | 'month' | 'year';
     scopeDateTitle?: string;
     dayMap?: Record<string, TimeLog[]>;
     dayLabels?: { key: string; label: string }[];
@@ -337,6 +337,7 @@ const pieOption = computed(() => {
 const trendTitle = computed(() => {
   if (props.scopeType === 'day') return `${t('chartTrendToday')} (${t('chartUnitMinutes')})`;
   if (props.scopeType === 'week') return `${t('chartTrendWeek')} (${t('chartUnitHours')})`;
+  if (props.scopeType === 'year') return `${t('tabHeatmap')} (${t('chartUnitHours')})`;
   return `${t('chartTrendMonth')} (${t('chartUnitHours')})`;
 });
 
@@ -490,6 +491,40 @@ const barOption = computed(() => {
           itemStyle: {
             borderRadius: [4, 4, 0, 0],
             color: verticalGradient('#818cf8', '#4f46e5'),
+          },
+        },
+      ],
+    });
+  } else if (props.scopeType === 'year') {
+    const labels = props.dayLabels.map((d) => d.label);
+    const monthTotals: Record<string, number> = {};
+    for (const [dateKey, dayLogs] of Object.entries(props.dayMap || {})) {
+      const monthPrefix = dateKey.slice(0, 7);
+      const sec = (dayLogs || []).reduce((acc, log) => acc + log.duration, 0);
+      monthTotals[monthPrefix] = (monthTotals[monthPrefix] || 0) + sec;
+    }
+    const hoursData = props.dayLabels.map((d) =>
+      Number(((monthTotals[d.key] || 0) / 3600).toFixed(2)),
+    );
+
+    return buildTrendOption(tc, {
+      tooltipFormatter: (params: any) => {
+        const item = params[0];
+        return `${item.name}: <span class="text-emerald-500 font-bold font-mono">${item.value} ${t('chartUnitHours')}</span>`;
+      },
+      xAxisData: labels,
+      xAxisFontFamily: 'monospace',
+      yAxisName: t('chartUnitHours'),
+      yAxisFontFamily: 'monospace',
+      series: [
+        {
+          name: t('chartDailyFocus'),
+          type: 'bar',
+          barWidth: '50%',
+          data: hoursData,
+          itemStyle: {
+            borderRadius: [4, 4, 0, 0],
+            color: verticalGradient('#34d399', '#059669'),
           },
         },
       ],
