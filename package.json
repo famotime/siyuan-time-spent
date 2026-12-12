@@ -23,6 +23,7 @@
     "verify:package": "node ./scripts/verify-package.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json --noUnusedLocals false --noUnusedParameters false",
     "check:sfc": "node scripts/check-vue-scripts.mjs",
+    "test": "vitest run --config vitest.config.ts",
     "test:pomodoro": "vitest run --config vitest.config.ts",
     "preview:pomodoro": "vite --config vite.pomodoro-preview.config.ts",
     "test:pomodoro:browser": "playwright test --config playwright.pomodoro.config.ts",

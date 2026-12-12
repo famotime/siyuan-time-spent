@@ -174,6 +174,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { t, formatDurationI18n, currentLang } from '../i18n';
+import { parseDateKeyLocal } from '../utils/format';
 import type { TimeLog } from '../models/TimeLog';
 
 const props = defineProps<{
@@ -192,20 +193,20 @@ const startTimeStr = ref('09:00');
 const endTimeStr = ref('10:00');
 const noteStr = ref('');
 
-const quickDurationPresets = [
-  { mins: 15, label: '+15分' },
-  { mins: 30, label: '+30分' },
-  { mins: 45, label: '+45分' },
-  { mins: 60, label: '+1小时' },
-  { mins: 90, label: '+1.5小时' },
-  { mins: 120, label: '+2小时' },
-];
+const quickDurationPresets = computed(() => [
+  { mins: 15, label: t('manualLogPresetMinutes', { n: 15 }) },
+  { mins: 30, label: t('manualLogPresetMinutes', { n: 30 }) },
+  { mins: 45, label: t('manualLogPresetMinutes', { n: 45 }) },
+  { mins: 60, label: t('manualLogPresetHours', { n: 1 }) },
+  { mins: 90, label: t('manualLogPresetHours', { n: 1.5 }) },
+  { mins: 120, label: t('manualLogPresetHours', { n: 2 }) },
+]);
 
 const availableDocs = computed(() => {
   if (props.docOptions && props.docOptions.length > 0) {
     return props.docOptions;
   }
-  return [{ id: 'manual-note', title: '通用学习 / 离线任务' }];
+  return [{ id: 'manual-note', title: t('manualLogDefaultTask') }];
 });
 
 const formatDuration = (seconds: number) => {
@@ -251,7 +252,7 @@ const calculatedDurationSec = computed(() => {
 const handleSubmit = () => {
   if (calculatedDurationSec.value <= 0 || !selectedDocId.value) return;
 
-  const baseDate = new Date(props.dateStr);
+  const baseDate = parseDateKeyLocal(props.dateStr);
   const [sh, sm] = startTimeStr.value.split(':').map(Number);
   const [eh, em] = endTimeStr.value.split(':').map(Number);
 

@@ -451,5 +451,19 @@
   "settingEnableStatusBarTimerTitle": "Status Bar Timer Capsule",
   "settingEnableStatusBarTimerDesc": "Show minimalist focus timer capsule in the status bar at bottom-right (enabled by default)",
   "calendarPlannedLabel": "Planned",
-  "calendarTogglePlannedTooltip": "Show or hide planned task blocks from Task List"
+  "calendarTogglePlannedTooltip": "Show or hide planned task blocks from Task List",
+  "unknownDoc": "Unknown Document",
+  "chartFocusTime": " Focus Time",
+  "chartDailyFocus": "Daily Focus",
+  "chartInvestedTime": "Focus Duration",
+  "close": "Close",
+  "logBadgeOffline": "Offline",
+  "logBadgeManual": "Manual",
+  "manualLogDefaultTask": "General Study / Offline Task",
+  "manualLogPresetMinutes": "+{n}m",
+  "manualLogPresetHours": "+{n}h",
+  "unnamedTask": "Untitled Task",
+  "defaultNotebook": "Default Notebook",
+  "unknownNotebook": "Unknown Notebook",
+  "otherUnknownNotebook": "Other / Unknown"
 }

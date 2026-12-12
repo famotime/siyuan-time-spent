@@ -1,6 +1,6 @@
 import { Plugin } from "siyuan"
 import { TimeLog } from "../models/TimeLog"
-import { formatDateKey } from "./format"
+import { formatDateKey, parseDateKeyLocal } from "./format"
 import Logger from "./logger"
 import { readDir } from "../api"
 
@@ -86,8 +86,8 @@ export class StorageManager {
    * 采用 readDir 目录感知与受控并发池（Concurrency Limit），彻底消除串行 I/O 阻塞
    */
   public async loadLogsForDateRange(startDateStr: string, endDateStr: string): Promise<{ allLogs: TimeLog[], dayMap: Record<string, TimeLog[]> }> {
-    const start = new Date(startDateStr)
-    const end = new Date(endDateStr)
+    const start = parseDateKeyLocal(startDateStr)
+    const end = parseDateKeyLocal(endDateStr)
     const dayMap: Record<string, TimeLog[]> = {}
     let allLogs: TimeLog[] = []
 

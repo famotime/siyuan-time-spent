@@ -11,6 +11,21 @@ export function formatDateKey(d: Date): string {
   return `${year}-${month}-${day}`
 }
 
+/** 按本地时区零点解析 YYYY-MM-DD（规避 new Date("YYYY-MM-DD") 按 UTC 解析导致的跨日偏移） */
+export function parseDateKeyLocal(dateStr: string): Date {
+  const trimmed = (dateStr || '').trim()
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed)
+  if (m) {
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  }
+  return new Date(trimmed)
+}
+
+/** SQLite 单引号字符串字面量转义 */
+export function escapeSqlLiteral(value: string): string {
+  return String(value ?? '').replace(/'/g, "''")
+}
+
 /** 两位数字补零 */
 export function pad2(n: number): string {
   return String(n).padStart(2, '0')

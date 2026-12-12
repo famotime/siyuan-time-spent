@@ -1,6 +1,7 @@
-import { sql, appendBlock, updateBlock, lsNotebooks, createDocWithMd } from '../api';
+import { sql, appendBlock, updateBlock } from '../api';
+import { createDocInOpenNotebook } from './index';
 import type { TimeLog } from '../models/TimeLog';
-import { aggregateByTitle } from './format';
+import { aggregateByTitle, escapeSqlLiteral } from './format';
 import { docTitles } from './title-cache';
 import { formatDurationI18n, currentLang } from '../i18n';
 import Logger from './logger';
@@ -12,28 +13,22 @@ export class DailyNoteArchiver {
   public static async findOrCreateTodayDailyDoc(dateStr: string): Promise<{ docId: string; notebookId: string } | null> {
     try {
       // 1. 尝试通过 SQL 查询路径中包含当前日期的文档块 (type='d')
-      const queryStmt = `SELECT id, box, root_id, hpath FROM blocks WHERE type='d' AND (hpath LIKE '%${dateStr}%' OR content LIKE '%${dateStr}%') ORDER BY updated DESC LIMIT 1`;
+      const safeDateStr = escapeSqlLiteral(dateStr);
+      const queryStmt = `SELECT id, box, root_id, hpath FROM blocks WHERE type='d' AND (hpath LIKE '%${safeDateStr}%' OR content LIKE '%${safeDateStr}%') ORDER BY updated DESC LIMIT 1`;
       const rows = await sql(queryStmt);
       if (rows && rows.length > 0 && rows[0].id) {
         return { docId: rows[0].id, notebookId: rows[0].box };
       }
 
-      // 2. 如果未找到现有日记，获取第一个可用的笔记本，创建今日日记文档
-      const notebooksRes = await lsNotebooks();
-      const notebooks = notebooksRes?.notebooks || [];
-      const openNotebook = notebooks.find(nb => !nb.closed) || notebooks[0];
-      if (!openNotebook) {
-        Logger.error('No open notebook available for Daily Note archiving');
-        return null;
-      }
-
+      // 2. 如果未找到现有日记，在首个可用笔记本创建今日日记文档
       const docPath = `/Daily Notes/${dateStr}`;
       const initialMd = `# ${dateStr}\n\n`;
-      const newDocId = await createDocWithMd(openNotebook.id, docPath, initialMd);
-      if (newDocId) {
-        return { docId: newDocId, notebookId: openNotebook.id };
+      const created = await createDocInOpenNotebook(docPath, initialMd);
+      if (!created) {
+        Logger.error('No open notebook available or failed to create Daily Note');
+        return null;
       }
-      return null;
+      return created;
     } catch (e) {
       Logger.error('Failed to find or create Daily Note:', e);
       return null;
@@ -98,7 +93,8 @@ export class DailyNoteArchiver {
       const summaryMd = this.buildSummaryMarkdown(logs, dateStr);
 
       // 检查是否已有历史生成的折叠块
-      const checkStmt = `SELECT id FROM blocks WHERE root_id='${dailyDoc.docId}' AND ial LIKE '%custom-time-spent-summary="true"%' LIMIT 1`;
+      const safeDocId = escapeSqlLiteral(dailyDoc.docId);
+      const checkStmt = `SELECT id FROM blocks WHERE root_id='${safeDocId}' AND ial LIKE '%custom-time-spent-summary="true"%' LIMIT 1`;
       const existingBlocks = await sql(checkStmt);
 
       if (existingBlocks && existingBlocks.length > 0 && existingBlocks[0].id) {

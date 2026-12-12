@@ -23,9 +23,8 @@ export interface PlannedDisplayBlock {
 const PLAN_RE = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})\/(\d+)$/
 const DONE_MARK_RE = /^\s*(?:[-*+]|\d+[.)])\s+\[[xX]\]/
 
-function escSql(s: string): string {
-  return s.replace(/'/g, "''")
-}
+import { t } from '../i18n'
+import { escapeSqlLiteral } from '../utils/format'
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0')
@@ -52,7 +51,7 @@ export function buildPlannedTasksSql(dates: string[]): string {
   if (validDates.length === 0) {
     return `SELECT b.id, b.root_id, b.content, b.markdown, a.value AS plan FROM blocks b JOIN attributes a ON b.id = a.block_id WHERE 1=0 LIMIT 1`
   }
-  const likes = validDates.map((d) => `a.value LIKE '${escSql(d)}T%'`).join(' OR ')
+  const likes = validDates.map((d) => `a.value LIKE '${escapeSqlLiteral(d)}T%'`).join(' OR ')
   return (
     `SELECT b.id, b.root_id, b.content, b.markdown, a.value AS plan ` +
     `FROM blocks b JOIN attributes a ON b.id = a.block_id ` +
@@ -68,7 +67,7 @@ export function parsePlannedTaskRow(row: any): PlannedTaskBlock | null {
   return {
     taskId: row.id,
     docId: typeof row.root_id === 'string' ? row.root_id : '',
-    content: String(row.content || '').trim() || '未命名任务',
+    content: String(row.content || '').trim() || t('unnamedTask'),
     date: parsed.date,
     startMin: parsed.startMin,
     durationMin: parsed.durationMin,

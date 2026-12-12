@@ -1,8 +1,166 @@
 /**
- * 日视图时间块的区间叠加布局算法（纯函数）。
- * 从 CalendarView 抽出：同一时段重叠的日志自动分列，互不重叠的占满整行。
+ * 日历视图纯计算工具：区间叠加分列布局、月历 42 格构造、文档色彩与番茄标记、滚动目标与范围汇总。
  */
 import type { TimeLog } from '../models/TimeLog'
+import { formatDateKey } from './format'
+
+export const MORANDI_COLORS = [
+  '#6366f1', // Indigo
+  '#0284c7', // Sky
+  '#0d9488', // Teal
+  '#16a34a', // Emerald
+  '#d97706', // Amber
+  '#e11d48', // Rose
+  '#7c3aed', // Violet
+  '#475569', // Slate
+] as const
+
+export interface MonthCell {
+  key: string
+  dayNum: number
+  dateObj: Date
+  isCurrentMonth: boolean
+  isToday: boolean
+  totalDuration: number
+  sessionCount: number
+  topDocs: { docId: string; duration: number }[]
+}
+
+export interface CalendarTooltipState {
+  visible: boolean
+  hasPomodoro: boolean
+  device: 'desktop' | 'mobile' | null
+  x: number
+  y: number
+  title: string
+  notebook: string
+  path: string
+  tags: string[]
+  timeRange: string
+  durationStr: string
+  docTotalLabel: string
+  docTotalStr: string
+  docCountStr: string
+}
+
+export function getDocColor(docId: string): string {
+  if (!docId) return MORANDI_COLORS[0]
+  let hash = 0
+  for (let i = 0; i < docId.length; i++) {
+    hash = (hash << 5) - hash + docId.charCodeAt(i)
+    hash |= 0
+  }
+  return MORANDI_COLORS[Math.abs(hash) % MORANDI_COLORS.length]
+}
+
+export function isPomodoroLog(log?: TimeLog | null): boolean {
+  if (!log) return false
+  return !!(
+    log.isPomodoro
+    || log.type === 'pomodoro'
+    || (log.note && (log.note.includes('番茄') || log.note.toLowerCase().includes('pomodoro')))
+  )
+}
+
+function buildSingleMonthCell(
+  d: Date,
+  isCurrentMonth: boolean,
+  dayMap: Record<string, TimeLog[]>,
+  todayKey: string,
+): MonthCell {
+  const dateStr = formatDateKey(d)
+  const dayLogs = dayMap[dateStr] || []
+  const totalDuration = dayLogs.reduce((acc, l) => acc + l.duration, 0)
+
+  let topDocs: { docId: string; duration: number }[] = []
+  if (isCurrentMonth && dayLogs.length > 0) {
+    const docMap: Record<string, number> = {}
+    for (const l of dayLogs) {
+      docMap[l.docId] = (docMap[l.docId] || 0) + l.duration
+    }
+    topDocs = Object.keys(docMap)
+      .map((id) => ({ docId: id, duration: docMap[id] }))
+      .sort((a, b) => b.duration - a.duration)
+  }
+
+  return {
+    key: dateStr,
+    dayNum: d.getDate(),
+    dateObj: d,
+    isCurrentMonth,
+    isToday: dateStr === todayKey,
+    totalDuration,
+    sessionCount: dayLogs.length,
+    topDocs,
+  }
+}
+
+export function buildMonthCells(
+  currentDate: Date,
+  dayMap: Record<string, TimeLog[]>,
+  todayKey: string = formatDateKey(new Date()),
+): MonthCell[] {
+  const cells: MonthCell[] = []
+  const year = currentDate.getFullYear()
+  const month = currentDate.getMonth()
+  const firstDay = new Date(year, month, 1)
+  const lastDay = new Date(year, month + 1, 0)
+
+  let startDayOfWeek = firstDay.getDay()
+  if (startDayOfWeek === 0) startDayOfWeek = 7
+  const paddingBefore = startDayOfWeek - 1
+
+  for (let i = paddingBefore; i > 0; i--) {
+    cells.push(buildSingleMonthCell(new Date(year, month, 1 - i), false, dayMap, todayKey))
+  }
+  for (let day = 1; day <= lastDay.getDate(); day++) {
+    cells.push(buildSingleMonthCell(new Date(year, month, day), true, dayMap, todayKey))
+  }
+  const remaining = 42 - cells.length
+  for (let i = 1; i <= remaining; i++) {
+    cells.push(buildSingleMonthCell(new Date(year, month + 1, i), false, dayMap, todayKey))
+  }
+  return cells
+}
+
+export function computeActiveScrollTarget(
+  logs: TimeLog[],
+  isToday: boolean,
+  nowMinutes: number,
+  hourHeight: number,
+): number {
+  let earliestLogMinute: number | null = null
+  for (const l of logs) {
+    const d = new Date(l.startTime)
+    const m = d.getHours() * 60 + d.getMinutes()
+    if (earliestLogMinute === null || m < earliestLogMinute) {
+      earliestLogMinute = m
+    }
+  }
+
+  let targetMinute: number
+  if (earliestLogMinute !== null) {
+    targetMinute = Math.max(0, earliestLogMinute - 30)
+  } else if (isToday) {
+    targetMinute = Math.max(0, nowMinutes - 45)
+  } else {
+    targetMinute = 8 * 60
+  }
+  return (targetMinute / 60) * hourHeight
+}
+
+export function computeDocScopeSummary(
+  logs: TimeLog[],
+  docId: string,
+  fallbackDuration: number,
+): { totalDuration: number; sessionCount: number } {
+  const sameDocLogs = logs.filter((l) => l.docId === docId)
+  const total = sameDocLogs.reduce((acc, l) => acc + l.duration, 0)
+  return {
+    totalDuration: total > 0 ? total : fallbackDuration,
+    sessionCount: sameDocLogs.length > 0 ? sameDocLogs.length : 1,
+  }
+}
 
 export interface BlockDisplay {
   log: TimeLog;

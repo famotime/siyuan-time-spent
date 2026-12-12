@@ -234,6 +234,7 @@ import {
   t,
 } from '../../i18n'
 import { openSiYuanDoc } from '../../utils'
+import { usePanelPosition } from './composables/usePanelPosition'
 import CycleRail from './CycleRail.vue'
 import FocusPanelHeader from './FocusPanelHeader.vue'
 import ConfettiCelebration from './ConfettiCelebration.vue'
@@ -336,126 +337,17 @@ function switchDialForm(delta: number) {
   emit('switchForm', FORM_KEYS[nextIndex])
 }
 
-const positionStyle = ref<Record<string, string>>({
-  right: '16px',
-  bottom: '40px',
-})
 let observer: ResizeObserver | undefined
-
-const customPosition = ref<{ left: number; top: number } | null>(null)
-let isDraggingPanel = false
-let dragStartPointerX = 0
-let dragStartPointerY = 0
-let dragStartLeft = 0
-let dragStartTop = 0
-
-function handleHeaderDragStart(e: PointerEvent) {
-  if (e.button !== 0 && e.button !== undefined) return
-  if (!cardEl.value) return
-  const rect = cardEl.value.getBoundingClientRect()
-  isDraggingPanel = true
-  dragStartPointerX = e.clientX
-  dragStartPointerY = e.clientY
-  dragStartLeft = rect.left
-  dragStartTop = rect.top
-
-  window.addEventListener('pointermove', onPanelPointerMove)
-  window.addEventListener('pointerup', onPanelPointerUp)
-  window.addEventListener('pointercancel', onPanelPointerUp)
-}
-
-function onPanelPointerMove(e: PointerEvent) {
-  if (!isDraggingPanel || !cardEl.value) return
-  e.preventDefault()
-  const deltaX = e.clientX - dragStartPointerX
-  const deltaY = e.clientY - dragStartPointerY
-  const rect = cardEl.value.getBoundingClientRect()
-  const width = rect.width || 360
-  const height = rect.height || 400
-  const minX = 8
-  const minY = 8
-  const maxX = Math.max(minX, window.innerWidth - width - 8)
-  const maxY = Math.max(minY, window.innerHeight - height - 8)
-
-  const newLeft = Math.max(minX, Math.min(maxX, Math.round(dragStartLeft + deltaX)))
-  const newTop = Math.max(minY, Math.min(maxY, Math.round(dragStartTop + deltaY)))
-
-  customPosition.value = { left: newLeft, top: newTop }
-  positionStyle.value = {
-    left: `${newLeft}px`,
-    top: `${newTop}px`,
-    width: `${width}px`,
-    maxHeight: `calc(100vh - 16px)`,
-    bottom: 'auto',
-    right: 'auto',
-  }
-}
-
-function onPanelPointerUp() {
-  if (!isDraggingPanel) return
-  isDraggingPanel = false
-  window.removeEventListener('pointermove', onPanelPointerMove)
-  window.removeEventListener('pointerup', onPanelPointerUp)
-  window.removeEventListener('pointercancel', onPanelPointerUp)
-}
-
-function reposition() {
-  if (!props.isOpen) return
-  if (customPosition.value && cardEl.value) {
-    const rect = cardEl.value.getBoundingClientRect()
-    const width = rect.width || 360
-    const height = rect.height || 400
-    const minX = 8
-    const minY = 8
-    const maxX = Math.max(minX, window.innerWidth - width - 8)
-    const maxY = Math.max(minY, window.innerHeight - height - 8)
-    const left = Math.max(minX, Math.min(maxX, customPosition.value.left))
-    const top = Math.max(minY, Math.min(maxY, customPosition.value.top))
-    customPosition.value = { left, top }
-    positionStyle.value = {
-      left: `${left}px`,
-      top: `${top}px`,
-      width: `${Math.min(360, window.innerWidth - 16)}px`,
-      maxHeight: `calc(100vh - 16px)`,
-      bottom: 'auto',
-      right: 'auto',
-    }
-    return
-  }
-  if (!props.anchorEl) return
-  const anchor = props.anchorEl.getBoundingClientRect()
-  const viewport = window.visualViewport
-  const width = viewport?.width ?? window.innerWidth
-  const height = viewport?.height ?? window.innerHeight
-  const offsetX = viewport?.offsetLeft ?? 0
-  const offsetY = viewport?.offsetTop ?? 0
-  const margin = 16
-  const panelWidth = Math.max(0, Math.min(360, width - margin * 2))
-  const left = Math.max(
-    offsetX + margin,
-    Math.min(anchor.right - panelWidth, offsetX + width - panelWidth - margin),
-  )
-  const above = anchor.top - offsetY - margin - 8
-  const below = offsetY + height - anchor.bottom - margin - 8
-  const useAbove = above >= below
-  const available = Math.max(0, Math.max(above, below))
-  const base = {
-    left: `${left}px`,
-    width: `${panelWidth}px`,
-    maxHeight: `${available}px`,
-  }
-  positionStyle.value = useAbove
-    ? {
-        ...base,
-        bottom: `${offsetY + height - anchor.top + 8}px`,
-        top: 'auto',
-      }
-    : {
-        ...base,
-        top: `${anchor.bottom + 8}px`,
-        bottom: 'auto',
-      }
-}
+const {
+  positionStyle,
+  isDragging: isDraggingPanel,
+  handleHeaderDragStart,
+  reposition,
+} = usePanelPosition(
+  cardEl,
+  computed(() => props.anchorEl),
+  computed(() => props.isOpen),
+)
 function focusPanel() {
   cardEl.value?.focus({ preventScroll: true })
 }
@@ -474,7 +366,7 @@ function onKeydown(event: KeyboardEvent) {
   if (!closeExpanded()) emit('close', true)
 }
 function outsidePointer(event: PointerEvent) {
-  if (isDraggingPanel) return
+  if (isDraggingPanel.value) return
   if (!props.isOpen || !(event.target instanceof Node)) return
   if (
     cardEl.value?.contains(event.target)
@@ -527,19 +419,10 @@ watch(
 )
 onMounted(() => {
   document.addEventListener('pointerdown', outsidePointer, true)
-  window.addEventListener('resize', reposition)
-  window.visualViewport?.addEventListener('resize', reposition)
-  window.visualViewport?.addEventListener('scroll', reposition)
 })
 onUnmounted(() => {
   observer?.disconnect()
   document.removeEventListener('pointerdown', outsidePointer, true)
-  window.removeEventListener('resize', reposition)
-  window.visualViewport?.removeEventListener('resize', reposition)
-  window.visualViewport?.removeEventListener('scroll', reposition)
-  window.removeEventListener('pointermove', onPanelPointerMove)
-  window.removeEventListener('pointerup', onPanelPointerUp)
-  window.removeEventListener('pointercancel', onPanelPointerUp)
 })
 defineExpose({
   closeExpanded,

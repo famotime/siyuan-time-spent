@@ -60,48 +60,21 @@
 
             <!-- Time Blocks (支持双向高亮联动与防污染线框) -->
             <div class="absolute left-16 right-4 top-0 bottom-0 pointer-events-none">
-              <div v-for="block in dayBlocks" :key="block.log.id"
-                   class="absolute rounded-lg shadow-md overflow-hidden cursor-pointer pointer-events-auto transition-all duration-150 group border border-black/20 backdrop-blur-xs select-none"
-                   :class="[
-                     hoveredDocId === block.log.docId ? 'ring-2 ring-indigo-400 scale-[1.02] shadow-xl z-20 brightness-110' : '',
-                     hoveredDocId && hoveredDocId !== block.log.docId ? 'opacity-35 transition-opacity' : 'hover:ring-2 hover:ring-white/90 hover:z-10'
-                   ]"
-                   :style="{
-                     top: `${block.top}px`,
-                     height: `${block.height}px`,
-                     left: `calc(${block.leftPercent}% + 2px)`,
-                     width: `calc(${block.widthPercent}% - 4px)`,
-                     backgroundColor: getDocColor(block.log.docId),
-                     zIndex: block.colIndex + (block.height < 32 ? 4 : 2)
-                   }"
-                   @click="openDoc(block.log.docId)"
-                   @mouseenter="handleBlockMouseEnter($event, block.log)"
-                   @mousemove="updateBlockTooltip($event)"
-                   @mouseleave="handleBlockMouseLeave">
-                <div class="px-2.5 py-1 flex items-center justify-between text-white drop-shadow font-semibold text-xs truncate">
-                  <span class="truncate flex items-center gap-1 min-w-0">
-                    <span
-                      v-if="hasPomodoroMark(block.log)"
-                      class="shrink-0 select-none inline-flex items-center text-white/95 drop-shadow-xs"
-                      data-pomodoro-mark
-                      :title="t('pomodoro')"
-                    >
-                      <LucideIcon name="timer" class="w-3.5 h-3.5" />
-                    </span>
-                    <DeviceBadge
-                      v-if="canShowDeviceOnBlock(block)"
-                      :device="block.log.device"
-                      variant="on-block"
-                    />
-                    <span class="truncate">{{ block.title || t('calendarLoading') }}</span>
-                  </span>
-                  <span class="text-xs opacity-90 font-mono ml-2 shrink-0 font-tabular">{{ formatDuration(block.log.duration) }}</span>
-                </div>
-                <div v-if="block.height >= 38" class="px-2.5 text-xs text-white/90 truncate opacity-0 group-hover:opacity-100 transition-opacity font-tabular">
-                  {{ formatTime(block.log.startTime) }} - {{ formatTime(block.log.endTime) }}
-                  <span v-if="block.log.idleTime > 0" class="ml-1 text-amber-300 font-normal">(-{{ formatDuration(block.log.idleTime) }} {{ t('idleDeducted') }})</span>
-                </div>
-              </div>
+              <CalendarTimeBlock
+                v-for="block in dayBlocks"
+                :key="block.log.id"
+                :block="block"
+                :color="getDocColor(block.log.docId)"
+                :hovered-doc-id="hoveredDocId"
+                :has-pomodoro="hasPomodoroMark(block.log)"
+                :show-device="canShowDeviceOnBlock(block)"
+                :start-time-text="formatTime(block.log.startTime)"
+                :time-range-text="`${formatTime(block.log.startTime)} - ${formatTime(block.log.endTime)}`"
+                @open-doc="openDoc"
+                @block-enter="handleBlockMouseEnter"
+                @block-move="updateBlockTooltip"
+                @block-leave="handleBlockMouseLeave"
+              />
             </div>
 
             <!-- Current Time Line (if viewing today) -->
@@ -182,8 +155,8 @@
                 >
                   <LucideIcon name="timer" class="w-3.5 h-3.5" />
                 </span>
-                <span v-if="log.type === 'offline'" class="text-xs px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-500 font-mono shrink-0 select-none">线下</span>
-                <span v-else-if="log.type === 'manual'" class="text-xs px-1.5 py-0.2 rounded bg-cyan-500/15 text-cyan-500 font-mono shrink-0 select-none">补录</span>
+                <span v-if="log.type === 'offline'" class="text-xs px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-500 font-mono shrink-0 select-none">{{ t('logBadgeOffline') }}</span>
+                <span v-else-if="log.type === 'manual'" class="text-xs px-1.5 py-0.2 rounded bg-cyan-500/15 text-cyan-500 font-mono shrink-0 select-none">{{ t('logBadgeManual') }}</span>
                 <DeviceBadge :device="log.device" variant="list" />
                 <span class="truncate">{{ log.taskTitle ? `${log.taskTitle} · ${docTitles[log.docId] || log.docId}` : (docTitles[log.docId] || log.docId || t('timelineUnknownDoc')) }}</span>
               </div>
@@ -275,44 +248,22 @@
             </template>
 
             <!-- Time Blocks -->
-            <div v-for="block in getBlocksForDate(day.dateStr)" :key="block.log.id"
-                 class="absolute rounded-md shadow-xs overflow-hidden text-xs cursor-pointer transition-all duration-150 group border border-black/20"
-                 :class="[
-                   hoveredDocId === block.log.docId ? 'ring-2 ring-indigo-400 scale-[1.02] shadow-xl z-20 brightness-110' : '',
-                   hoveredDocId && hoveredDocId !== block.log.docId ? 'opacity-35 transition-opacity' : 'hover:ring-2 hover:ring-white/90 hover:z-10'
-                 ]"
-                 :style="{
-                   top: `${block.top}px`,
-                   height: `${block.height}px`,
-                   left: `calc(${block.leftPercent}% + 1px)`,
-                   width: `calc(${block.widthPercent}% - 2px)`,
-                   backgroundColor: getDocColor(block.log.docId),
-                   zIndex: block.colIndex + (block.height < 28 ? 3 : 1)
-                 }"
-                 @click="openDoc(block.log.docId)"
-                 @mouseenter="handleBlockMouseEnter($event, block.log)"
-                 @mousemove="updateBlockTooltip($event)"
-                 @mouseleave="handleBlockMouseLeave">
-              <div class="px-1.5 py-0.5 font-semibold text-white/95 truncate leading-tight drop-shadow-xs text-xs flex items-center gap-1 min-w-0">
-                <span
-                  v-if="hasPomodoroMark(block.log)"
-                  class="shrink-0 select-none inline-flex items-center text-white/95 drop-shadow-xs"
-                  data-pomodoro-mark
-                  :title="t('pomodoro')"
-                >
-                  <LucideIcon name="timer" class="w-3 h-3" />
-                </span>
-                <DeviceBadge
-                  v-if="canShowDeviceOnBlock(block)"
-                  :device="block.log.device"
-                  variant="on-block"
-                />
-                <span class="truncate">{{ block.title || t('calendarLoading') }}</span>
-              </div>
-              <div v-if="block.height >= 34" class="px-1.5 text-xs text-white/80 truncate opacity-0 group-hover:opacity-100 transition-opacity font-tabular">
-                {{ formatTime(block.log.startTime) }} ({{ formatDuration(block.log.duration) }})
-              </div>
-            </div>
+            <CalendarTimeBlock
+              v-for="block in getBlocksForDate(day.dateStr)"
+              :key="block.log.id"
+              compact
+              :block="block"
+              :color="getDocColor(block.log.docId)"
+              :hovered-doc-id="hoveredDocId"
+              :has-pomodoro="hasPomodoroMark(block.log)"
+              :show-device="canShowDeviceOnBlock(block)"
+              :start-time-text="formatTime(block.log.startTime)"
+              :time-range-text="`${formatTime(block.log.startTime)} - ${formatTime(block.log.endTime)}`"
+              @open-doc="openDoc"
+              @block-enter="handleBlockMouseEnter"
+              @block-move="updateBlockTooltip"
+              @block-leave="handleBlockMouseLeave"
+            />
 
             <!-- Red Time Dot for Today -->
             <div v-if="day.isToday" class="absolute left-0 right-0 z-[5] pointer-events-none"
@@ -328,109 +279,15 @@
 
 
     <!-- ==================== MONTH VIEW ==================== -->
-    <div v-else-if="mode === 'month'" class="month-view-container flex flex-col h-[560px] lg:h-[680px] overflow-x-auto sy-card-bg">
-      <!-- Weekday Headers -->
-      <div class="grid grid-cols-7 border-b sy-divider sy-section-header text-center py-2 text-xs font-semibold sy-text-secondary min-w-[500px] lg:min-w-0">
-        <div v-for="w in getWeekdayNames(currentLang)" :key="w" class="col-span-1">
-          {{ w }}
-        </div>
-      </div>
-
-      <!-- Month Calendar Matrix Grid -->
-      <div class="flex-grow grid grid-cols-7 grid-rows-6 gap-1 p-2 sy-month-matrix overflow-y-auto min-w-[500px] lg:min-w-0">
-        <div v-for="cell in monthCells" :key="cell.key"
-             class="month-cell rounded-lg p-2 flex flex-col justify-between border transition-all duration-150 relative cursor-pointer group select-none"
-             :class="getCellClasses(cell)"
-             @click="emitSelectDate(cell.dateObj)">
-          
-          <!-- Top Row: Date Number & Badge -->
-          <div class="flex justify-between items-center">
-            <span class="text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full"
-                  :class="cell.isToday ? 'bg-indigo-600 text-white font-black ring-2 ring-indigo-400/50' : (cell.isCurrentMonth ? 'sy-text-primary' : 'sy-text-tertiary')">
-              {{ cell.dayNum }}
-            </span>
-            <span v-if="cell.totalDuration > 0" 
-                  class="text-xs font-mono px-1.5 py-0.5 rounded font-semibold shadow-xs font-tabular"
-                  :class="getDurationBadgeClasses(cell.totalDuration)">
-              {{ formatDuration(cell.totalDuration) }}
-            </span>
-          </div>
-
-          <!-- Middle: Top Doc Tags / Activity Indicators -->
-          <div class="my-1 space-y-1 flex-grow overflow-hidden">
-            <div v-for="(doc, idx) in cell.topDocs.slice(0, 2)" :key="idx"
-                 class="text-xs truncate px-1.5 py-0.5 rounded sy-doc-tag flex items-center gap-1.5">
-              <span class="w-1.5 h-1.5 rounded-full shrink-0" :style="{ backgroundColor: getDocColor(doc.docId) }"></span>
-              <span class="truncate">{{ docTitles[doc.docId] || doc.docId || t('calendarFocusDoc') }}</span>
-            </div>
-            <div v-if="cell.topDocs.length > 2" class="text-xs sy-text-tertiary font-mono pl-1">
-              {{ t('calendarMore', { count: cell.topDocs.length - 2 }) }}
-            </div>
-          </div>
-
-          <!-- Bottom: Session Count / Hint -->
-          <div class="flex justify-between items-center text-xs sy-text-tertiary font-mono font-tabular">
-            <span v-if="cell.sessionCount > 0">{{ cell.sessionCount }} {{ t('sessionCount') }}</span>
-            <span v-else class="text-transparent group-hover:sy-text-tertiary">{{ t('calendarViewAction') }}</span>
-          </div>
-        </div>
-      </div>
-    </div>
+    <CalendarMonthView
+      v-else-if="mode === 'month'"
+      :current-date="currentDate"
+      :day-map="dayMap"
+      @select-date="emitSelectDate"
+    />
 
     <!-- Glassmorphism Floating Tooltip (显式线框与主题自适应) -->
-    <Teleport to="body">
-      <div
-        v-if="hoverTooltip.visible"
-        class="fixed pointer-events-none z-[9999] transition-opacity duration-150 backdrop-blur-md sy-floating-tooltip rounded-xl p-3 shadow-2xl text-xs max-w-xs flex flex-col gap-1.5"
-        :style="{
-          top: `${hoverTooltip.y}px`,
-          left: `${hoverTooltip.x}px`,
-        }"
-      >
-        <div class="font-bold text-xs sm:text-sm text-white line-clamp-2 flex items-center gap-1.5">
-          <span
-            v-if="hoverTooltip.hasPomodoro"
-            class="shrink-0 select-none inline-flex items-center text-rose-400"
-            data-pomodoro-mark
-            :title="t('pomodoro')"
-          >
-            <LucideIcon name="timer" class="w-4 h-4" />
-          </span>
-          <span class="line-clamp-2">{{ hoverTooltip.title }}</span>
-        </div>
-        <div v-if="hoverTooltip.device" class="text-xs flex items-center gap-1.5">
-          <DeviceBadge :device="hoverTooltip.device" variant="tooltip" show-label />
-        </div>
-        <div v-if="hoverTooltip.notebook || hoverTooltip.path" class="text-xs text-gray-300 flex items-center gap-1.5 truncate">
-          <svg class="w-3.5 h-3.5 text-indigo-400 shrink-0 sy-wire-icon" style="fill: none !important;" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-          </svg>
-          <span class="text-indigo-300 font-medium truncate">{{ hoverTooltip.notebook }}</span>
-          <span v-if="hoverTooltip.path" class="text-gray-400 truncate">> {{ hoverTooltip.path }}</span>
-        </div>
-        <div v-if="hoverTooltip.tags && hoverTooltip.tags.length > 0" class="flex flex-wrap gap-1 mt-0.5">
-          <span v-for="t in hoverTooltip.tags" :key="t" class="px-1.5 py-0.5 rounded bg-indigo-900/60 border border-indigo-700/50 text-xs text-indigo-300 font-mono">
-            #{{ t }}
-          </span>
-        </div>
-        <div class="border-t border-white/10 pt-1.5 mt-0.5 flex flex-col gap-1 text-xs font-mono font-tabular">
-          <div class="flex justify-between items-center text-gray-300">
-            <span class="text-gray-400">{{ hoverTooltip.timeRange }}</span>
-            <span class="font-bold text-indigo-300">{{ hoverTooltip.durationStr }}</span>
-          </div>
-          <div class="flex justify-between items-center text-gray-300 pt-1 border-t border-white/5">
-            <span class="text-emerald-400/90 flex items-center gap-1.5 font-medium">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
-              {{ hoverTooltip.docTotalLabel }}
-            </span>
-            <span class="font-bold text-emerald-400 flex items-center gap-1">
-              <span>{{ hoverTooltip.docTotalStr }}</span>
-              <span class="text-xs text-gray-400 font-normal">{{ hoverTooltip.docCountStr }}</span>
-            </span>
-          </div>
-        </div>
-      </div>
-    </Teleport>
+    <CalendarTooltip :tooltip="hoverTooltip" />
 
   </div>
 </template>
@@ -438,9 +295,20 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue';
 import type { TimeLog } from '../models/TimeLog';
-import { docTitles, fetchDocTitle } from '../utils/title-cache';
-import { aggregateByTitle, formatDateKey, startOfWeekMonday } from '../utils/format';
-import { computeLayoutBlocks, type BlockDisplay } from '../utils/calendar-layout';
+import { docTitles, fetchDocTitle, getDocMeta } from '../utils/title-cache';
+import { aggregateByTitle, escapeSqlLiteral, formatDateKey, startOfWeekMonday } from '../utils/format';
+import {
+  computeActiveScrollTarget,
+  computeDocScopeSummary,
+  computeLayoutBlocks,
+  getDocColor,
+  isPomodoroLog,
+  type BlockDisplay,
+  type CalendarTooltipState,
+} from '../utils/calendar-layout';
+import CalendarMonthView from './Calendar/CalendarMonthView.vue';
+import CalendarTimeBlock from './Calendar/CalendarTimeBlock.vue';
+import CalendarTooltip from './Calendar/CalendarTooltip.vue';
 import {
   buildPlannedTasksSql,
   computePlannedDisplayBlocks,
@@ -483,18 +351,6 @@ const handleDeleteClick = (log: TimeLog) => {
 // ==================== CONFIG & CONSTANTS ====================
 const hourHeight = 56; // 每小时高度像素
 
-// 莫兰迪 8 色柔和彩盘 (抗眩光且保证白色文字对比度)
-const MORANDI_COLORS = [
-  '#6366f1', // Indigo
-  '#0284c7', // Sky
-  '#0d9488', // Teal
-  '#16a34a', // Emerald
-  '#d97706', // Amber
-  '#e11d48', // Rose
-  '#7c3aed', // Violet
-  '#475569', // Slate
-];
-
 // 双向高亮联动状态
 const hoveredDocId = ref<string | null>(null);
 
@@ -502,16 +358,16 @@ const dayScrollContainer = ref<HTMLElement | null>(null);
 const weekScrollContainer = ref<HTMLElement | null>(null);
 
 // Hover Tooltip State
-const hoverTooltip = ref({
+const hoverTooltip = ref<CalendarTooltipState>({
   visible: false,
   hasPomodoro: false,
-  device: null as 'desktop' | 'mobile' | null,
+  device: null,
   x: 0,
   y: 0,
   title: '',
   notebook: '',
   path: '',
-  tags: [] as string[],
+  tags: [],
   timeRange: '',
   durationStr: '',
   docTotalLabel: '',
@@ -539,16 +395,7 @@ const formatDuration = (seconds: number) => {
   return formatDurationI18n(seconds);
 };
 
-// Pomodoro 标记计算
-const isPomodoroLog = (log?: TimeLog | null): boolean => {
-  if (!log) return false;
-  return !!(
-    log.isPomodoro ||
-    log.type === 'pomodoro' ||
-    (log.note && (log.note.includes('番茄') || log.note.toLowerCase().includes('pomodoro')))
-  );
-};
-
+// Pomodoro 标记与文档配色已抽至 utils/calendar-layout.ts
 const docsWithCompletedPomodoro = computed(() => {
   const set = new Set<string>();
   if (Array.isArray(props.logs)) {
@@ -577,18 +424,6 @@ const hasPomodoroMark = (log?: TimeLog | null): boolean => {
   if (isPomodoroLog(log)) return true;
   if (log.docId && docsWithCompletedPomodoro.value.has(log.docId)) return true;
   return false;
-};
-
-// 莫兰迪色彩分配
-const getDocColor = (docId: string): string => {
-  if (!docId) return MORANDI_COLORS[0];
-  let hash = 0;
-  for (let i = 0; i < docId.length; i++) {
-    hash = (hash << 5) - hash + docId.charCodeAt(i);
-    hash |= 0;
-  }
-  const idx = Math.abs(hash) % MORANDI_COLORS.length;
-  return MORANDI_COLORS[idx];
 };
 
 // 打开思源笔记对应文档
@@ -664,12 +499,16 @@ const handleListMouseLeave = () => {
   hideBlockTooltip();
 };
 
+let tooltipRequestSeq = 0;
+
 const showBlockTooltip = async (event: MouseEvent, log: TimeLog) => {
+  const reqId = ++tooltipRequestSeq;
+  const cachedMeta = log.docId ? getDocMeta(log.docId) : null;
   hoverTooltip.value.visible = true;
   hoverTooltip.value.hasPomodoro = hasPomodoroMark(log);
   hoverTooltip.value.device = log.device === 'desktop' || log.device === 'mobile' ? log.device : null;
   hoverTooltip.value.notebook = '';
-  hoverTooltip.value.path = '';
+  hoverTooltip.value.path = cachedMeta?.hpath || '';
   hoverTooltip.value.tags = [];
   hoverTooltip.value.title = docTitles.value[log.docId] || log.docId || t('unknownDoc');
   hoverTooltip.value.timeRange = `${formatTime(log.startTime)} - ${formatTime(log.endTime)}`;
@@ -679,44 +518,40 @@ const showBlockTooltip = async (event: MouseEvent, log: TimeLog) => {
   // 统计同一文档的累计时间与频次：周视图统计当周，日视图统计当日
   if (props.mode === 'week') {
     const isThisWeek = weekDays.value.some(d => d.isToday);
-    let weekLogs: TimeLog[] = [];
+    const weekLogs: TimeLog[] = [];
     for (const day of weekDays.value) {
       const logs = props.dayMap[day.dateStr] || props.logs.filter(l => formatDateKey(new Date(l.startTime)) === day.dateStr);
-      weekLogs = weekLogs.concat(logs);
+      weekLogs.push(...logs);
     }
-    const sameDocLogs = weekLogs.filter(l => l.docId === log.docId);
-    const docWeekTotalDuration = sameDocLogs.reduce((acc, l) => acc + l.duration, 0);
-    const docWeekCount = sameDocLogs.length;
-
+    const summary = computeDocScopeSummary(weekLogs, log.docId, log.duration);
     hoverTooltip.value.docTotalLabel = isThisWeek ? t('calendarDocThisWeekTotal') : t('calendarDocWeekTotal');
-    hoverTooltip.value.docTotalStr = formatDuration(docWeekTotalDuration > 0 ? docWeekTotalDuration : log.duration);
-    hoverTooltip.value.docCountStr = t('calendarDocSessionTimes', { count: docWeekCount > 0 ? docWeekCount : 1 });
+    hoverTooltip.value.docTotalStr = formatDuration(summary.totalDuration);
+    hoverTooltip.value.docCountStr = t('calendarDocSessionTimes', { count: summary.sessionCount });
   } else {
     // 统计该卡片对应所属日期下，同一文档的全天总计投入时间与频次
     const logDateKey = formatDateKey(new Date(log.startTime));
-    const todayKey = formatDateKey(new Date());
-    const isLogToday = logDateKey === todayKey;
-
+    const isLogToday = logDateKey === formatDateKey(new Date());
     const dayLogs = props.dayMap[logDateKey] || props.logs.filter(l => formatDateKey(new Date(l.startTime)) === logDateKey);
-    const sameDocLogs = dayLogs.filter(l => l.docId === log.docId);
-    const docDayTotalDuration = sameDocLogs.reduce((acc, l) => acc + l.duration, 0);
-    const docDayCount = sameDocLogs.length;
+    const summary = computeDocScopeSummary(dayLogs, log.docId, log.duration);
 
     hoverTooltip.value.docTotalLabel = isLogToday ? t('calendarDocTodayTotal') : t('calendarDocDayTotal');
-    hoverTooltip.value.docTotalStr = formatDuration(docDayTotalDuration > 0 ? docDayTotalDuration : log.duration);
-    hoverTooltip.value.docCountStr = t('calendarDocSessionTimes', { count: docDayCount > 0 ? docDayCount : 1 });
+    hoverTooltip.value.docTotalStr = formatDuration(summary.totalDuration);
+    hoverTooltip.value.docCountStr = t('calendarDocSessionTimes', { count: summary.sessionCount });
   }
 
   updateBlockTooltip(event);
 
-  // 异步获取文档路径与属性
-  try {
-    const res = await sql(`SELECT root_id, hpath FROM blocks WHERE id = '${log.docId}' LIMIT 1`);
-    if (res && res.length > 0) {
-      hoverTooltip.value.path = res[0].hpath || '';
+  // 优先使用 title-cache 缓存路径，未命中时再带竞态守卫异步查询
+  if (!hoverTooltip.value.path && log.docId) {
+    try {
+      const safeDocId = escapeSqlLiteral(log.docId);
+      const res = await sql(`SELECT root_id, hpath FROM blocks WHERE id = '${safeDocId}' LIMIT 1`);
+      if (reqId === tooltipRequestSeq && hoverTooltip.value.visible && res && res.length > 0) {
+        hoverTooltip.value.path = res[0].hpath || '';
+      }
+    } catch (err) {
+      // 忽略异常
     }
-  } catch (err) {
-    // 忽略异常
   }
 };
 
@@ -808,118 +643,7 @@ const getBlocksForDate = (dateStr: string): BlockDisplay[] => {
   });
 };
 
-// ==================== MONTH VIEW COMPUTED ====================
-interface MonthCell {
-  key: string;
-  dayNum: number;
-  dateObj: Date;
-  isCurrentMonth: boolean;
-  isToday: boolean;
-  totalDuration: number;
-  sessionCount: number;
-  topDocs: { docId: string; duration: number }[];
-}
-
-const monthCells = computed<MonthCell[]>(() => {
-  const cells: MonthCell[] = [];
-  const year = props.currentDate.getFullYear();
-  const month = props.currentDate.getMonth();
-
-  const firstDay = new Date(year, month, 1);
-  const lastDay = new Date(year, month + 1, 0);
-  
-  const todayKey = formatDateKey(new Date());
-
-  let startDayOfWeek = firstDay.getDay();
-  if (startDayOfWeek === 0) startDayOfWeek = 7;
-  const paddingBefore = startDayOfWeek - 1;
-
-  for (let i = paddingBefore; i > 0; i--) {
-    const d = new Date(year, month, 1 - i);
-    const dateStr = formatDateKey(d);
-    const dayLogs = props.dayMap[dateStr] || [];
-    const totalDuration = dayLogs.reduce((acc, l) => acc + l.duration, 0);
-    cells.push({
-      key: dateStr,
-      dayNum: d.getDate(),
-      dateObj: d,
-      isCurrentMonth: false,
-      isToday: dateStr === todayKey,
-      totalDuration,
-      sessionCount: dayLogs.length,
-      topDocs: []
-    });
-  }
-
-  for (let day = 1; day <= lastDay.getDate(); day++) {
-    const d = new Date(year, month, day);
-    const dateStr = formatDateKey(d);
-    const dayLogs = props.dayMap[dateStr] || [];
-    const totalDuration = dayLogs.reduce((acc, l) => acc + l.duration, 0);
-    
-    const docMap: Record<string, number> = {};
-    dayLogs.forEach(l => {
-      docMap[l.docId] = (docMap[l.docId] || 0) + l.duration;
-    });
-    const topDocs = Object.keys(docMap)
-      .map(id => ({ docId: id, duration: docMap[id] }))
-      .sort((a, b) => b.duration - a.duration);
-
-    cells.push({
-      key: dateStr,
-      dayNum: day,
-      dateObj: d,
-      isCurrentMonth: true,
-      isToday: dateStr === todayKey,
-      totalDuration,
-      sessionCount: dayLogs.length,
-      topDocs
-    });
-  }
-
-  const remaining = 42 - cells.length;
-  for (let i = 1; i <= remaining; i++) {
-    const d = new Date(year, month + 1, i);
-    const dateStr = formatDateKey(d);
-    const dayLogs = props.dayMap[dateStr] || [];
-    const totalDuration = dayLogs.reduce((acc, l) => acc + l.duration, 0);
-    cells.push({
-      key: dateStr,
-      dayNum: d.getDate(),
-      dateObj: d,
-      isCurrentMonth: false,
-      isToday: dateStr === todayKey,
-      totalDuration,
-      sessionCount: dayLogs.length,
-      topDocs: []
-    });
-  }
-
-  return cells;
-});
-
-const getCellClasses = (cell: MonthCell) => {
-  if (!cell.isCurrentMonth) {
-    return 'sy-month-cell-muted';
-  }
-  if (cell.totalDuration >= 10800) {
-    return 'sy-month-cell-high';
-  }
-  if (cell.totalDuration >= 3600) {
-    return 'sy-month-cell-med';
-  }
-  if (cell.totalDuration > 0) {
-    return 'sy-month-cell-active';
-  }
-  return 'sy-month-cell-default';
-};
-
-const getDurationBadgeClasses = (seconds: number) => {
-  if (seconds >= 10800) return 'bg-indigo-500/20 text-indigo-500 border border-indigo-500/40';
-  if (seconds >= 3600) return 'bg-cyan-500/20 text-cyan-500 border border-cyan-500/40';
-  return 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/40';
-};
-
+// ==================== MONTH VIEW (已抽离至 CalendarMonthView.vue) ====================
 const emitSelectDate = (d: Date) => {
   emit('select-date', d);
 };
@@ -943,32 +667,15 @@ const autoScrollToActiveTime = () => {
     const container = props.mode === 'day' ? dayScrollContainer.value : weekScrollContainer.value;
     if (!container) return;
 
-    let targetMinute = 8.5 * 60; // 默认 08:30
     const nowMinutes = now.value.getHours() * 60 + now.value.getMinutes();
+    const targetLogs = props.mode === 'week'
+      ? weekDays.value.flatMap((d) => props.dayMap[d.dateStr] || [])
+      : currentDayLogs.value;
+    const viewingToday = props.mode === 'week'
+      ? weekDays.value.some((d) => d.isToday)
+      : isToday.value;
 
-    let earliestLogMinute: number | null = null;
-    if (currentDayLogs.value.length > 0) {
-      currentDayLogs.value.forEach(l => {
-        const d = new Date(l.startTime);
-        const m = d.getHours() * 60 + d.getMinutes();
-        if (earliestLogMinute === null || m < earliestLogMinute) {
-          earliestLogMinute = m;
-        }
-      });
-    }
-
-    if (earliestLogMinute !== null) {
-      // 当日有记录：平滑对齐至最早记录前 30 分钟
-      targetMinute = Math.max(0, earliestLogMinute - 30);
-    } else if (isToday.value) {
-      // 正在查看今天且尚无记录：平滑对齐至当前时间前 45 分钟，让红线处于视觉黄金区
-      targetMinute = Math.max(0, nowMinutes - 45);
-    } else {
-      // 历史空白日期：对齐至早上 08:00
-      targetMinute = 8 * 60;
-    }
-
-    const targetTop = (targetMinute / 60) * hourHeight;
+    const targetTop = computeActiveScrollTarget(targetLogs, viewingToday, nowMinutes, hourHeight);
     container.scrollTo({
       top: targetTop,
       behavior: 'smooth'
@@ -1066,57 +773,6 @@ onUnmounted(() => {
 .sy-list-item-card.is-hovered {
   border-color: var(--st-primary, #6366f1);
   background-color: var(--st-bg-hover, rgba(148, 163, 184, 0.16));
-}
-
-.sy-month-matrix {
-  background-color: var(--st-bg-base, #0d1117);
-}
-
-.sy-month-cell-muted {
-  background-color: var(--st-bg-base, #0d1117);
-  border-color: var(--st-border-subtle, rgba(255, 255, 255, 0.05));
-  opacity: 0.5;
-}
-
-.sy-month-cell-default {
-  background-color: var(--st-bg-surface, #161b22);
-  border-color: var(--st-border-subtle, rgba(255, 255, 255, 0.1));
-}
-
-.sy-month-cell-default:hover {
-  border-color: var(--st-border-strong, rgba(255, 255, 255, 0.25));
-  background-color: var(--st-bg-hover, rgba(148, 163, 184, 0.1));
-}
-
-.sy-month-cell-active {
-  background-color: var(--st-bg-elevated, #21262d);
-  border-color: var(--st-border-subtle, rgba(255, 255, 255, 0.15));
-}
-
-.sy-month-cell-active:hover {
-  border-color: var(--st-primary, #6366f1);
-}
-
-.sy-month-cell-med {
-  background-color: rgba(2, 132, 199, 0.12);
-  border-color: rgba(2, 132, 199, 0.4);
-}
-
-.sy-month-cell-high {
-  background-color: rgba(99, 102, 241, 0.16);
-  border-color: rgba(99, 102, 241, 0.5);
-}
-
-.sy-doc-tag {
-  background-color: var(--st-bg-subtle, rgba(148, 163, 184, 0.1));
-  border: 1px solid var(--st-border-subtle, rgba(255, 255, 255, 0.08));
-  color: var(--st-text-secondary, #8b949e);
-}
-
-.sy-floating-tooltip {
-  background-color: rgba(15, 23, 42, 0.95);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
 }
 
 /* 核心线框防御 */

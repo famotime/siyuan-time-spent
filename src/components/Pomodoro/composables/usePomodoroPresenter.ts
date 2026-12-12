@@ -9,7 +9,7 @@ import type {
 } from '../../../utils/pomodoro'
 import { computed } from 'vue'
 import { t } from '../../../i18n'
-import { pad2, toMmSs } from '../../../utils/format'
+import { formatPomodoroDisplayText } from '../../../utils/pomodoro'
 import { docTitles } from '../../../utils/title-cache'
 
 export interface PomodoroView {
@@ -71,20 +71,17 @@ export function usePomodoroPresenter(
 
   const rawProgress = computed(() => pomodoro.computeRawProgress())
 
-  const displayText = computed(() => {
-    const s = state.value
-    if (s === 'idle') {
-      if (preferStopwatch.value) return '00:00'
-      return `${pad2(preferredMinutes.value)}:00`
-    }
-    if (s === 'break') {
-      return toMmSs(pomodoro.breakRemainingSeconds.value)
-    }
-    if (isStopwatch.value) {
-      return toMmSs(pomodoro.elapsedSeconds.value)
-    }
-    return toMmSs(pomodoro.remainingSeconds.value)
-  })
+  const displayText = computed(() =>
+    formatPomodoroDisplayText({
+      state: state.value,
+      preferStopwatch: preferStopwatch.value,
+      preferredMinutes: preferredMinutes.value,
+      isStopwatch: isStopwatch.value,
+      remainingSeconds: pomodoro.remainingSeconds.value,
+      elapsedSeconds: pomodoro.elapsedSeconds.value,
+      breakRemainingSeconds: pomodoro.breakRemainingSeconds.value,
+    }),
+  )
 
   const subtitle = computed(() => {
     const s = state.value

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { computeLayoutBlocks } from '../src/utils/calendar-layout'
+import {
+  buildMonthCells,
+  computeActiveScrollTarget,
+  computeDocScopeSummary,
+  computeLayoutBlocks,
+  getDocColor,
+  isPomodoroLog,
+} from '../src/utils/calendar-layout'
 import type { TimeLog } from '../src/models/TimeLog'
 
 const HOUR_HEIGHT = 56
@@ -73,5 +80,69 @@ describe('computeLayoutBlocks', () => {
       { hourHeight: HOUR_HEIGHT, resolveTitle: (id) => `标题-${id}` },
     )
     expect(blocks[0].title).toBe('标题-doc-a')
+  })
+})
+
+describe('buildMonthCells', () => {
+  it('始终生成 42 个日历格并按周一到周日对齐补齐前后月', () => {
+    // 2026-12-01 是周二，前面需补 11-30（周一）1 格，后面补到 42 格
+    const cells = buildMonthCells(new Date(2026, 11, 15), {}, '2026-12-12')
+    expect(cells).toHaveLength(42)
+    expect(cells[0]).toMatchObject({ key: '2026-11-30', dayNum: 30, isCurrentMonth: false, isToday: false })
+    expect(cells[1]).toMatchObject({ key: '2026-12-01', dayNum: 1, isCurrentMonth: true, isToday: false })
+    const todayCell = cells.find((c) => c.key === '2026-12-12')
+    expect(todayCell?.isToday).toBe(true)
+    expect(cells[41].isCurrentMonth).toBe(false)
+  })
+
+  it('本月格子按文档聚合 topDocs 并降序排列，非本月不生成 topDocs', () => {
+    const dayMap: Record<string, TimeLog[]> = {
+      '2026-11-30': [log('prev', 9, 1)],
+      '2026-12-05': [
+        { ...log('x1', 9, 0.5), docId: 'doc-short' },
+        { ...log('x2', 10, 1.5), docId: 'doc-long' },
+        { ...log('x3', 14, 0.5), docId: 'doc-long' },
+      ],
+    }
+    const cells = buildMonthCells(new Date(2026, 11, 1), dayMap, '2026-12-12')
+    const prevCell = cells.find((c) => c.key === '2026-11-30')!
+    expect(prevCell.totalDuration).toBe(3600)
+    expect(prevCell.topDocs).toEqual([])
+
+    const target = cells.find((c) => c.key === '2026-12-05')!
+    expect(target.sessionCount).toBe(3)
+    expect(target.totalDuration).toBe(9000)
+    expect(target.topDocs).toEqual([
+      { docId: 'doc-long', duration: 7200 },
+      { docId: 'doc-short', duration: 1800 },
+    ])
+  })
+})
+
+describe('computeActiveScrollTarget & computeDocScopeSummary', () => {
+  it('有日志时对齐最早日志前 30 分钟；无日志时今天对齐当前前 45 分钟，非今天对齐 08:00', () => {
+    const logs = [log('late', 14, 1), log('early', 10, 1)]
+    expect(computeActiveScrollTarget(logs, true, 15 * 60, HOUR_HEIGHT)).toBe((9.5) * HOUR_HEIGHT)
+    expect(computeActiveScrollTarget([], true, 12 * 60, HOUR_HEIGHT)).toBe((11.25) * HOUR_HEIGHT)
+    expect(computeActiveScrollTarget([], false, 12 * 60, HOUR_HEIGHT)).toBe(8 * HOUR_HEIGHT)
+  })
+
+  it('computeDocScopeSummary 汇总同一文档时长与次数并给出兜底', () => {
+    const logs = [
+      { ...log('a', 9, 1), docId: 'd1' },
+      { ...log('b', 11, 0.5), docId: 'd1' },
+      { ...log('c', 13, 2), docId: 'd2' },
+    ]
+    expect(computeDocScopeSummary(logs, 'd1', 600)).toEqual({ totalDuration: 5400, sessionCount: 2 })
+    expect(computeDocScopeSummary(logs, 'missing', 600)).toEqual({ totalDuration: 600, sessionCount: 1 })
+  })
+
+  it('getDocColor 稳定映射到莫兰迪调色板且 isPomodoroLog 准确识别番茄记录', () => {
+    expect(getDocColor('doc-abc')).toBe(getDocColor('doc-abc'))
+    expect(getDocColor('')).toMatch(/^#/)
+    expect(isPomodoroLog({ ...log('p', 9, 0.5), isPomodoro: true })).toBe(true)
+    expect(isPomodoroLog({ ...log('p', 9, 0.5), type: 'pomodoro' })).toBe(true)
+    expect(isPomodoroLog({ ...log('p', 9, 0.5), note: '番茄冲刺' })).toBe(true)
+    expect(isPomodoroLog(log('p', 9, 0.5))).toBe(false)
   })
 })

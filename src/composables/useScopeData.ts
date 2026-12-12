@@ -58,8 +58,8 @@ export function useScopeData(options: UseScopeDataOptions): ScopeDataBinding {
   let scopeRequestId = 0;
 
   const loadDataForCurrentScope = async () => {
-    if (!plugin || !(plugin as any).storageManager) return;
-    const sm = (plugin as any).storageManager;
+    const sm = plugin?.storageManager;
+    if (!sm) return;
 
     const currentReqId = ++scopeRequestId;
     isScopeLoading.value = true;
@@ -100,7 +100,7 @@ export function useScopeData(options: UseScopeDataOptions): ScopeDataBinding {
       // 动态合并当前未落盘的实时专注会话（消除未切换文档前少算时间的观感偏差）
       try {
         const todayStr = sm.getTodayString();
-        const liveLog = (plugin as any)?.timeTracker?.getCurrentSessionLog?.();
+        const liveLog = plugin?.timeTracker?.getCurrentSessionLog?.();
         const merged = mergeLiveSession(newLogs, newDayMap, liveLog, todayStr);
         newLogs = merged.logs;
         newDayMap = merged.dayMap;

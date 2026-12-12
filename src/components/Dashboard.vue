@@ -78,167 +78,22 @@
         </div>
       </div>
 
-      <!-- Focus Goal Hero Section (专注目标 Hero 卡片：圆角方框、加大顶部间距、独特底色与文字区分) -->
-      <div class="focus-goal-hero-card rounded-2xl p-4 sm:p-5 transition-all shadow-md mt-2 sm:mt-3">
-        <!-- Mode 1: Display Mode (已设定目标且非编辑态) -->
-        <div v-if="focusGoal && !isEditingFocusGoal" class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 w-full">
-          <!-- Left & Center: Badge + Statement (点击整块可快速进入编辑) -->
-          <div 
-            @click="startEditingGoal"
-            class="flex items-center gap-3.5 cursor-pointer group flex-1 min-w-0"
-            :title="t('focusGoalClickToEdit')"
-          >
-            <!-- 44px 精致靶心显式线框徽章 (防思源 CSS 污染) -->
-            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl sy-goal-icon-badge flex items-center justify-center shrink-0 shadow-inner transition-transform group-hover:scale-105">
-              <svg class="w-6 h-6 sm:w-7 sm:h-7 sy-wire-icon text-indigo-400" style="fill: none !important;" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <circle cx="12" cy="12" r="6" />
-                <circle cx="12" cy="12" r="2" />
-              </svg>
-            </div>
-
-            <!-- 目标标题微标签与宣言 -->
-            <div class="flex flex-col min-w-0">
-              <div class="flex items-center gap-2">
-                <span class="text-xs font-mono font-bold uppercase tracking-wider text-indigo-400">
-                  {{ t('focusGoalHeroBadge') }}
-                </span>
-                <span class="text-xs text-indigo-400/60">·</span>
-                <span class="text-xs text-indigo-300 font-medium">{{ t('focusGoalCurrent') }}</span>
-              </div>
-              <div class="text-base sm:text-lg md:text-xl font-black sy-goal-title group-hover:text-indigo-300 transition-colors truncate tracking-wide mt-0.5" :title="focusGoal">
-                {{ focusGoal }}
-              </div>
-            </div>
-          </div>
-
-          <!-- Right Action Buttons & Saved Tip -->
-          <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
-            <!-- 保存成功提示 (纯矢量显式线框) -->
-            <span v-if="focusGoalSavedTip" class="text-xs text-emerald-400 font-medium flex items-center gap-1 animate-fadeIn mr-1">
-              <svg class="w-4 h-4 text-emerald-400 sy-wire-icon" style="fill: none !important;" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-              <span>{{ t('saved') }}</span>
-            </span>
-
-            <!-- 编辑按钮 (显式线框) -->
-            <SyTooltip :content="t('focusGoalEditing')" placement="top">
-              <button 
-                @click.stop="startEditingGoal"
-                class="sy-btn-goal-action h-8.5 px-3 flex items-center gap-1.5 text-xs font-medium rounded-xl transition-all cursor-pointer shadow-xs"
-              >
-                <svg class="w-3.5 h-3.5 sy-wire-icon" style="fill: none !important;" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                </svg>
-                <span>{{ t('edit') }}</span>
-              </button>
-            </SyTooltip>
-
-            <!-- 清除按钮 (显式线框) -->
-            <SyTooltip :content="t('clearGoal')" placement="top">
-              <button 
-                @click.stop="clearFocusGoal"
-                class="sy-btn-goal-action h-8.5 w-8.5 flex items-center justify-center rounded-xl transition-all cursor-pointer shadow-xs hover:text-red-400"
-              >
-                <svg class="w-3.5 h-3.5 sy-wire-icon" style="fill: none !important;" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <polyline points="3 6 5 6 21 6" />
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
-                </svg>
-              </button>
-            </SyTooltip>
-          </div>
-        </div>
-
-        <!-- Mode 2: Edit / Empty Mode (未设定目标或正在编辑) -->
-        <div v-else class="flex flex-col gap-2.5 w-full">
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full">
-            <!-- 目标标题徽章 (显式线框靶心) -->
-            <div class="flex items-center gap-2.5 shrink-0">
-              <span class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl sy-goal-icon-badge flex items-center justify-center shrink-0 shadow-inner">
-                <svg class="w-5 h-5 sm:w-6 sm:h-6 text-indigo-400 sy-wire-icon" style="fill: none !important;" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="10" />
-                  <circle cx="12" cy="12" r="6" />
-                  <circle cx="12" cy="12" r="2" />
-                </svg>
-              </span>
-              <div class="flex flex-col">
-                <span class="text-xs font-mono uppercase tracking-wider text-indigo-400 font-bold">
-                  {{ t('focusGoalHeroBadge') }}
-                </span>
-                <span class="text-xs font-bold sy-goal-title tracking-wide">
-                  {{ t('focusGoalTitle') }}
-                </span>
-              </div>
-            </div>
-
-            <!-- 输入框与一键清空 -->
-            <div class="relative flex-1 flex items-center">
-              <input 
-                ref="goalInputRef"
-                type="text" 
-                v-model="editGoalInput" 
-                @keydown.enter="confirmGoalEdit"
-                @keydown.esc="cancelGoalEdit"
-                :placeholder="currentGoalPlaceholder"
-                class="sy-input-field w-full h-10 pl-3.5 pr-8 text-xs sm:text-sm rounded-xl transition-all outline-none"
-              />
-              <button 
-                v-if="editGoalInput" 
-                @click="editGoalInput = ''" 
-                class="absolute right-2.5 sy-text-tertiary hover:sy-text-primary transition-colors cursor-pointer"
-                :title="t('emptyInputHint')">
-                <svg class="w-4 h-4 sy-wire-icon" style="fill: none !important;" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <circle cx="12" cy="12" r="10" />
-                  <line x1="15" y1="9" x2="9" y2="15" />
-                  <line x1="9" y1="9" x2="15" y2="15" />
-                </svg>
-              </button>
-            </div>
-
-            <!-- 操作按钮组 -->
-            <div class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-              <button 
-                @click="confirmGoalEdit"
-                class="h-10 px-4 bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold rounded-xl transition-all shadow-md shadow-indigo-600/30 cursor-pointer flex items-center gap-1.5"
-                :title="t('saveGoalHint')"
-              >
-                <svg class="w-4 h-4 sy-wire-icon" style="fill: none !important;" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-                <span>{{ t('save') }}</span>
-              </button>
-
-              <button 
-                v-if="focusGoal"
-                @click="cancelGoalEdit"
-                class="sy-btn-goal-action h-10 px-3.5 text-xs sm:text-sm rounded-xl transition-all cursor-pointer"
-                :title="t('cancelGoalHint')"
-              >
-                {{ t('cancel') }}
-              </button>
-            </div>
-          </div>
-
-          <!-- 目标预设快捷选择标签 (根据当前日历周期智能联动推荐) -->
-          <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-indigo-500/20">
-            <span class="text-xs text-indigo-600 dark:text-indigo-300/80 shrink-0 select-none flex items-center gap-1.5 font-medium">
-              <svg class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0 sy-wire-icon" style="fill: none !important;" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-              </svg>
-              {{ calendarMode === 'day' ? t('recommendedDay') : calendarMode === 'week' ? t('recommendedWeek') : t('recommendedMonth') }}
-            </span>
-            <button 
-              v-for="(candidate, index) in currentGoalCandidates" 
-              :key="index"
-              @click="selectGoalCandidate(candidate)"
-              class="text-xs px-2.5 py-1 rounded-lg sy-candidate-pill transition-all cursor-pointer flex items-center gap-1"
-              :class="{ 'is-selected': editGoalInput === candidate }">
-              {{ candidate }}
-            </button>
-          </div>
-        </div>
-      </div>
+      <!-- Focus Goal Hero Section (已抽离为 FocusGoalCard.vue) -->
+      <FocusGoalCard
+        :focus-goal="focusGoal"
+        :is-editing="isEditingFocusGoal"
+        :edit-input="editGoalInput"
+        :saved-tip="focusGoalSavedTip"
+        :placeholder="currentGoalPlaceholder"
+        :candidates="currentGoalCandidates"
+        :calendar-mode="calendarMode"
+        @start-edit="startEditingGoal"
+        @clear="clearFocusGoal"
+        @confirm="confirmGoalEdit"
+        @cancel="cancelGoalEdit"
+        @select-candidate="selectGoalCandidate"
+        @update:edit-input="editGoalInput = $event"
+      />
 
       <!-- Bottom Row: Date Navigator & Mode Switcher & Actions -->
       <div class="flex flex-wrap items-center justify-between gap-3 w-full pt-2.5 border-t sy-divider">
@@ -402,78 +257,19 @@
     <!-- ==================== UNIFIED TOP VISUAL OVERVIEW ==================== -->
     <section class="top-visual-overview flex flex-col">
       
-      <!-- KPI Metric Cards Grid (恢复原字体粗黑体质感与饱满尺寸) -->
-      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 mb-5 sm:mb-6">
-        <!-- KPI 1: Total Focused Time -->
-        <div class="kpi-card sy-card p-3.5 rounded-xl shadow-sm transition-all hover:border-indigo-500/60">
-          <div class="flex items-center justify-between text-xs sy-text-secondary mb-1">
-            <span>{{ modeName }} {{ t('statTotalDuration') }}</span>
-            <span class="text-indigo-500 dark:text-indigo-400 font-mono font-medium">Total</span>
-          </div>
-          <div class="text-xl md:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-cyan-600 dark:from-indigo-400 dark:to-cyan-300">
-            {{ formatDuration(totalFocusSeconds) }}
-          </div>
-          <div class="text-xs sy-text-secondary mt-1 truncate">
-            {{ scopeFocusSubtitle }}
-          </div>
-        </div>
-
-        <!-- KPI 2: Daily Average or Pace -->
-        <div class="kpi-card sy-card p-3.5 rounded-xl shadow-sm transition-all hover:border-cyan-500/60">
-          <div class="flex items-center justify-between text-xs sy-text-secondary mb-1">
-            <span>{{ averageMetricLabel }}</span>
-            <span class="text-cyan-600 dark:text-cyan-400 font-mono font-medium">Avg</span>
-          </div>
-          <div class="text-xl md:text-2xl font-black text-cyan-600 dark:text-cyan-400">
-            {{ formatDuration(averageFocusSeconds) }}
-          </div>
-          <div class="text-xs sy-text-secondary mt-1 truncate">
-            {{ averageMetricSubtitle }}
-          </div>
-        </div>
-
-        <!-- KPI 3: Total Sessions -->
-        <div class="kpi-card sy-card p-3.5 rounded-xl shadow-sm transition-all hover:border-emerald-500/60">
-          <div class="flex items-center justify-between text-xs sy-text-secondary mb-1">
-            <span>{{ t('statSessions') }}</span>
-            <span class="text-emerald-600 dark:text-emerald-400 font-mono font-medium">Sessions</span>
-          </div>
-          <div class="text-xl md:text-2xl font-black text-emerald-600 dark:text-emerald-400">
-            {{ activeLogs.length }} <span class="text-xs font-normal sy-text-secondary">{{ t('statSessionUnit') }}</span>
-          </div>
-          <div class="text-xs sy-text-secondary mt-1 truncate">
-            {{ t('statAvgSessionPrefix') }}{{ formatDuration(sessionAverageSeconds) }}
-          </div>
-        </div>
-
-        <!-- KPI 4: Idle Time Deducted -->
-        <div class="kpi-card sy-card p-3.5 rounded-xl shadow-sm transition-all hover:border-amber-500/60">
-          <div class="flex items-center justify-between text-xs sy-text-secondary mb-1">
-            <span>{{ t('statIdleDeducted') }}</span>
-            <span class="text-amber-600 dark:text-amber-400 font-mono font-medium">Idle Filter</span>
-          </div>
-          <div class="text-xl md:text-2xl font-black text-amber-600 dark:text-amber-400">
-            {{ formatDuration(totalIdleSeconds) }}
-          </div>
-          <div class="text-xs sy-text-secondary mt-1 truncate">
-            {{ t('statIdleDeductedDesc') }}
-          </div>
-        </div>
-
-        <!-- KPI 5: Top Focus Target -->
-        <div class="kpi-card col-span-2 sm:col-span-1 sy-card p-3.5 rounded-xl shadow-sm transition-all hover:border-purple-500/60">
-          <div class="flex items-center justify-between text-xs sy-text-secondary mb-1">
-            <span>{{ t('statTopFocus') }}</span>
-            <span class="text-purple-600 dark:text-purple-400 font-mono font-medium">Top Focus</span>
-          </div>
-          <div class="text-sm font-bold sy-text-primary truncate mt-0.5" :title="topDocInfo.title">
-            {{ topDocInfo.title }}
-          </div>
-          <div class="text-xs text-purple-600 dark:text-purple-300 mt-1 font-mono font-bold">
-            {{ topDocInfo.durationStr }} ({{ t('statTopShare') }} {{ topDocInfo.percent }}%)
-          </div>
-        </div>
-      </div>
+      <!-- KPI Metric Cards Grid (已抽离为 DashboardKpiGrid.vue) -->
+      <DashboardKpiGrid
+        :mode-name="modeName"
+        :total-focus-seconds="totalFocusSeconds"
+        :scope-focus-subtitle="scopeFocusSubtitle"
+        :average-metric-label="averageMetricLabel"
+        :average-focus-seconds="averageFocusSeconds"
+        :average-metric-subtitle="averageMetricSubtitle"
+        :sessions-count="activeLogs.length"
+        :session-average-seconds="sessionAverageSeconds"
+        :total-idle-seconds="totalIdleSeconds"
+        :top-doc-info="topDocInfo"
+      />
 
       <!-- Overview Visual Charts -->
       <div class="charts-container">
@@ -782,43 +578,7 @@
         </main>
 
         <!-- 移动端常驻底部 Tab 导航栏 -->
-        <nav class="mobile-bottom-nav fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around py-1.5 px-3 backdrop-blur-md">
-          <button 
-            @click="handleMobileTabSwitch('today')" 
-            class="flex flex-col items-center gap-0.5 flex-1 py-1 rounded-xl transition-colors cursor-pointer"
-            :class="mobileTab === 'today' ? 'text-indigo-500 font-bold' : 'sy-text-secondary hover:sy-text-primary'"
-          >
-            <svg class="w-5 h-5 sy-wire-icon" style="fill: none !important;" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-              <line x1="16" y1="2" x2="16" y2="6" />
-              <line x1="8" y1="2" x2="8" y2="6" />
-              <line x1="3" y1="10" x2="21" y2="10" />
-            </svg>
-            <span class="text-[11px] leading-tight">{{ t('mobileTabToday') }}</span>
-          </button>
-
-          <button 
-            @click="handleMobileTabSwitch('calendar')" 
-            class="flex flex-col items-center gap-0.5 flex-1 py-1 rounded-xl transition-colors cursor-pointer"
-            :class="mobileTab === 'calendar' ? 'text-indigo-500 font-bold' : 'sy-text-secondary hover:sy-text-primary'"
-          >
-            <svg class="w-5 h-5 sy-wire-icon" style="fill: none !important;" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
-            <span class="text-[11px] leading-tight">{{ t('mobileTabCalendar') }}</span>
-          </button>
-
-          <button 
-            @click="handleMobileTabSwitch('stats')" 
-            class="flex flex-col items-center gap-0.5 flex-1 py-1 rounded-xl transition-colors cursor-pointer"
-            :class="mobileTab === 'stats' ? 'text-indigo-500 font-bold' : 'sy-text-secondary hover:sy-text-primary'"
-          >
-            <svg class="w-5 h-5 sy-wire-icon" style="fill: none !important;" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-            </svg>
-            <span class="text-[11px] leading-tight">{{ t('mobileTabStats') }}</span>
-          </button>
-        </nav>
+        <DashboardMobileNav :active-tab="mobileTab" @switch="handleMobileTabSwitch" />
       </div>
     </template>
 
@@ -836,7 +596,7 @@
     <!-- AI Summary Modal (AI 深度复盘与建议弹窗) -->
     <AiSummaryModal 
       :visible="isAiModalVisible"
-      :plugin="(plugin as any)"
+      :plugin="plugin"
       :logs="activeLogs"
       :scope-title="currentPeriodLabel"
       :scope-type="calendarMode"
@@ -868,7 +628,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed, watch, nextTick } from 'vue';
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
 import CalendarView from './CalendarView.vue';
 import HeatmapView from './HeatmapView.vue';
 import Charts from './Charts.vue';
@@ -876,15 +636,18 @@ import AiSummaryModal from './AiSummaryModal.vue';
 import ManualLogModal from './ManualLogModal.vue';
 import AfkPromptModal from './AfkPromptModal.vue';
 import MobilePomodoroCard from './Pomodoro/MobilePomodoroCard.vue';
+import FocusGoalCard from './Dashboard/FocusGoalCard.vue';
+import DashboardKpiGrid from './Dashboard/DashboardKpiGrid.vue';
+import DashboardMobileNav from './Dashboard/DashboardMobileNav.vue';
 import SyTooltip from './Common/SyTooltip.vue';
 import SyIconButton from './Common/SyIconButton.vue';
 import LucideIcon from './Common/LucideIcon.vue';
 import type { TimeLog } from '../models/TimeLog';
 import { usePlugin } from '../main';
-import { AIExportManager } from '../utils/ai-export';
 import { Exporter } from '../utils/exporter';
-import { aggregateByTitle, formatDateKey, startOfWeekMonday } from '../utils/format';
-import { docTitles, fetchDocTitle } from '../utils/title-cache';
+import { aggregateByTitle, formatDateKey } from '../utils/format';
+import { buildScopeDayLabels, formatCalendarSectionTitle, formatPeriodLabel } from '../utils/period';
+import { docTitles } from '../utils/title-cache';
 import Logger from '../utils/logger';
 import iconUrl from '../../icon.webp';
 import { t, formatDurationI18n, currentLang, getWeekdayNames } from '../i18n';
@@ -1123,139 +886,18 @@ const todayButtonLabel = computed(() => {
   return isEn ? 'This Year' : '本年';
 });
 
-// 计算指定日期的周序号（ISO/标准周）
-const getWeekNumber = (date: Date): number => {
-  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  const dayNum = d.getUTCDay() || 7;
-  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
-  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  return Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
-};
+// 顶部周期标签与日历区块标题（抽离至 utils/period.ts）
+const currentPeriodLabel = computed(() =>
+  formatPeriodLabel(calendarMode.value, currentDate.value, currentLang.value)
+);
 
-// 顶部周期标签
-const currentPeriodLabel = computed(() => {
-  const d = currentDate.value;
-  const year = d.getFullYear();
-  const month = d.getMonth() + 1;
-  const date = d.getDate();
-  const isEn = currentLang.value === 'en_US';
+const calendarSectionTitle = computed(() =>
+  formatCalendarSectionTitle(calendarMode.value, currentDate.value, currentLang.value)
+);
 
-  if (calendarMode.value === 'day') {
-    if (isEn) {
-      return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-    }
-    const weekNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-    return `${year}年${month}月${date}日 ${weekNames[d.getDay()]}`;
-  } else if (calendarMode.value === 'week') {
-    const monday = startOfWeekMonday(d);
-    const sunday = new Date(monday);
-    sunday.setDate(monday.getDate() + 6);
-
-    const mStr = `${monday.getMonth() + 1}/${monday.getDate()}`;
-    const sStr = `${sunday.getMonth() + 1}/${sunday.getDate()}`;
-    if (isEn) {
-      return `${mStr} - ${sStr}, ${year} (Week ${getWeekNumber(d)})`;
-    }
-    return `${year}年 (周度 ${mStr} - ${sStr})`;
-  } else if (calendarMode.value === 'month') {
-    if (isEn) {
-      return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-    }
-    return `${year}年 ${month}月`;
-  } else {
-    if (isEn) {
-      return `${year} (Annual Heatmap)`;
-    }
-    return `${year}年 (全年度热力)`;
-  }
-});
-
-// 日历视图区块标题
-const calendarSectionTitle = computed(() => {
-  const d = currentDate.value;
-  const year = d.getFullYear();
-  const month = d.getMonth() + 1;
-  const date = d.getDate();
-  const isEn = currentLang.value === 'en_US';
-
-  if (calendarMode.value === 'day') {
-    if (isEn) {
-      return `Calendar View (${d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })})`;
-    }
-    const weekNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-    return `日历视图 (${year}年${month}月${date}日 ${weekNames[d.getDay()]})`;
-  } else if (calendarMode.value === 'week') {
-    const weekNum = getWeekNumber(d);
-    const monday = startOfWeekMonday(d);
-    const sunday = new Date(monday);
-    sunday.setDate(monday.getDate() + 6);
-
-    const mStr = `${monday.getMonth() + 1}/${monday.getDate()}`;
-    const sStr = `${sunday.getMonth() + 1}/${sunday.getDate()}`;
-    if (isEn) {
-      return `Calendar View (${year} Week ${weekNum} · ${mStr} - ${sStr})`;
-    }
-    return `日历视图 (${year}年 第${weekNum}周 · ${mStr} - ${sStr})`;
-  } else if (calendarMode.value === 'month') {
-    if (isEn) {
-      return `Calendar View (${d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })})`;
-    }
-    return `日历视图 (${year}年 第${month}月)`;
-  } else {
-    if (isEn) {
-      return `Annual Focus Heatmap (${year})`;
-    }
-    return `年度专注热力图 (${year}年)`;
-  }
-});
-
-// Period Day Labels for Charts
-const scopeDayLabels = computed(() => {
-  const d = currentDate.value;
-  const year = d.getFullYear();
-  const month = d.getMonth();
-
-  if (calendarMode.value === 'day') {
-    return [{ key: formatDateKey(d), label: `${month + 1}/${d.getDate()}` }];
-  } else if (calendarMode.value === 'week') {
-    const monday = startOfWeekMonday(d);
-
-    const labels = [];
-    const weekNames = getWeekdayNames(currentLang.value);
-    for (let i = 0; i < 7; i++) {
-      const item = new Date(monday);
-      item.setDate(monday.getDate() + i);
-      labels.push({
-        key: formatDateKey(item),
-        label: `${weekNames[i]} (${item.getMonth() + 1}/${item.getDate()})`
-      });
-    }
-    return labels;
-  } else if (calendarMode.value === 'month') {
-    const lastDay = new Date(year, month + 1, 0).getDate();
-    const labels = [];
-    for (let i = 1; i <= lastDay; i++) {
-      const item = new Date(year, month, i);
-      labels.push({
-        key: formatDateKey(item),
-        label: `${i}`
-      });
-    }
-    return labels;
-  } else {
-    const labels = [];
-    const monthNames = currentLang.value === 'en_US'
-      ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-      : ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
-    for (let m = 1; m <= 12; m++) {
-      labels.push({
-        key: `${year}-${String(m).padStart(2, '0')}`,
-        label: monthNames[m - 1]
-      });
-    }
-    return labels;
-  }
-});
+const scopeDayLabels = computed(() =>
+  buildScopeDayLabels(calendarMode.value, currentDate.value, currentLang.value, getWeekdayNames(currentLang.value))
+);
 
 // ==================== KPI COMPUTED ====================
 const scopeKpi = computed(() => computeScopeKpi(activeLogs.value));
@@ -1310,9 +952,7 @@ const topDocInfo = computed(() => {
 
 // 刷新数据
 const handleRefreshData = async () => {
-  if (plugin && (plugin as any).storageManager) {
-    (plugin as any).storageManager.clearCache();
-  }
+  plugin?.storageManager?.clearCache();
   await loadDataForCurrentScope();
   showToast(t('refreshSuccess'));
 };
@@ -1322,9 +962,7 @@ const pomodoroBtnRef = ref<any>(null);
 const handleOpenPomodoro = (event?: MouseEvent) => {
   try {
     const anchorEl = (pomodoroBtnRef.value?.$el || pomodoroBtnRef.value || event?.currentTarget) as HTMLElement;
-    if (plugin && (plugin as any).openPomodoro) {
-      (plugin as any).openPomodoro({ anchorEl });
-    }
+    plugin?.openPomodoro?.({ anchorEl });
   } catch (err) {
     console.error('Failed to open pomodoro from dashboard:', err);
   }
@@ -1332,9 +970,7 @@ const handleOpenPomodoro = (event?: MouseEvent) => {
 
 // 打开设置
 const handleOpenSetting = () => {
-  if (plugin && (plugin as any).openSetting) {
-    (plugin as any).openSetting();
-  }
+  plugin?.openSetting?.();
 };
 
 // Mode Switch
@@ -1398,11 +1034,9 @@ const handleExport = (range: 'current' | 'all', format: 'csv' | 'json') => {
   let prefix = `${calendarMode.value}-${currentPeriodLabel.value}`;
 
   if (range === 'all') {
-    if (plugin && (plugin as any).storageManager) {
-      const cached = (plugin as any).storageManager.getAllCachedLogs();
-      if (cached && cached.length > 0) {
-        logsToExport = cached;
-      }
+    const cached = plugin?.storageManager?.getAllCachedLogs();
+    if (cached && cached.length > 0) {
+      logsToExport = cached;
     }
     prefix = 'siyuan-time-spent-all';
   }
@@ -1429,10 +1063,14 @@ const openAiSummaryModal = () => {
   isAiModalVisible.value = true;
 };
 
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
+
 const showToast = (msg: string) => {
   toastMessage.value = msg;
-  setTimeout(() => {
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
     toastMessage.value = '';
+    toastTimer = null;
   }, 3500);
 };
 
@@ -1480,6 +1118,10 @@ onUnmounted(() => {
   window.removeEventListener('resize', checkMobileView);
   window.removeEventListener('keydown', handleGlobalKeyDown);
   window.removeEventListener('siyuan-time-spent:afk-detected', onAfkDetected);
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
 });
 
 watch([calendarMode, currentDate], () => {
@@ -1663,20 +1305,5 @@ svg.sy-wire-icon {
   padding: 0.75rem 0.75rem calc(4.5rem + env(safe-area-inset-bottom, 0px)) 0.75rem !important;
   max-width: 100vw;
   box-sizing: border-box;
-}
-
-.mobile-bottom-nav {
-  padding-bottom: calc(0.375rem + env(safe-area-inset-bottom, 0px));
-  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.12);
-  background-color: var(--st-bg-surface, var(--b3-theme-background, #161b22));
-  border-top: 1px solid var(--st-border-subtle, rgba(255, 255, 255, 0.1));
-}
-
-:root[data-theme-mode="light"] .mobile-bottom-nav,
-.theme--light .mobile-bottom-nav,
-[data-theme-mode="light"] .mobile-bottom-nav {
-  background-color: #ffffff;
-  border-top: 1px solid rgba(0, 0, 0, 0.08);
-  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.06);
 }
 </style>

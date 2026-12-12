@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   aggregateByTitle,
+  escapeSqlLiteral,
   formatDateKey,
   pad2,
+  parseDateKeyLocal,
   startOfWeekMonday,
   toMmSs,
 } from '../src/utils/format'
@@ -99,5 +101,36 @@ describe('aggregateByTitle', () => {
     expect(
       aggregateByTitle([{ docId: 'a', duration: Number.NaN }], () => 'x'),
     ).toEqual([{ title: 'x', duration: 0, sessions: 1 }])
+  })
+})
+
+describe('parseDateKeyLocal', () => {
+  it('按本地时区零点解析 YYYY-MM-DD，不受 UTC 解析偏差影响', () => {
+    const d = parseDateKeyLocal('2026-12-12')
+    expect(d.getFullYear()).toBe(2026)
+    expect(d.getMonth()).toBe(11)
+    expect(d.getDate()).toBe(12)
+    expect(d.getHours()).toBe(0)
+    expect(d.getMinutes()).toBe(0)
+    expect(d.getSeconds()).toBe(0)
+    expect(formatDateKey(d)).toBe('2026-12-12')
+  })
+
+  it('正确处理闰年与跨年边界日期', () => {
+    expect(formatDateKey(parseDateKeyLocal('2024-02-29'))).toBe('2024-02-29')
+    expect(formatDateKey(parseDateKeyLocal('2026-01-01'))).toBe('2026-01-01')
+    expect(formatDateKey(parseDateKeyLocal('2026-12-31'))).toBe('2026-12-31')
+  })
+
+  it('首尾带空白的 YYYY-MM-DD 也能正确解析', () => {
+    expect(formatDateKey(parseDateKeyLocal(' 2026-03-05 '))).toBe('2026-03-05')
+  })
+})
+
+describe('escapeSqlLiteral', () => {
+  it('将单引号转义为双单引号以防 SQL 注入与语法错误', () => {
+    expect(escapeSqlLiteral("doc'123")).toBe("doc''123")
+    expect(escapeSqlLiteral("a'b'c")).toBe("a''b''c")
+    expect(escapeSqlLiteral('normal-id')).toBe('normal-id')
   })
 })

@@ -1,8 +1,9 @@
 import type TimeSpentPlugin from '../index';
 import { createApp } from 'vue';
 import MiniPomodoroCapsule from '../components/Pomodoro/MiniPomodoroCapsule.vue';
-import { pad2, toMmSs } from './format';
+import { detectDarkMode } from '../composables/useThemeMode';
 import Logger from './logger';
+import { formatPomodoroDisplayText } from './pomodoro';
 
 export interface MiniSyncState {
   type: 'STATE_UPDATE';
@@ -279,27 +280,21 @@ export class MiniWindowManager {
   private getDisplayText(): string {
     const p = this.plugin.pomodoroManager;
     if (!p) return '25:00';
-    const state = p.state.value;
-    if (state === 'idle') {
-      if (p.preferStopwatch.value) return '00:00';
-      const mins = Math.max(1, Math.round(p.preferredMinutes.value || 25));
-      return `${pad2(mins)}:00`;
-    }
-    if (state === 'break') {
-      return toMmSs(p.breakRemainingSeconds.value);
-    }
-    if (p.isStopwatch.value) {
-      return toMmSs(p.elapsedSeconds.value);
-    }
-    return toMmSs(p.remainingSeconds.value);
+    return formatPomodoroDisplayText({
+      state: p.state.value,
+      preferStopwatch: p.preferStopwatch.value,
+      preferredMinutes: p.preferredMinutes.value,
+      isStopwatch: p.isStopwatch.value,
+      remainingSeconds: p.remainingSeconds.value,
+      elapsedSeconds: p.elapsedSeconds.value,
+      breakRemainingSeconds: p.breakRemainingSeconds.value,
+    });
   }
 
   public broadcastState() {
     if (!this.channel) return;
     const p = this.plugin.pomodoroManager;
-    const isDark =
-      document.documentElement.getAttribute('data-theme-mode') === 'dark' ||
-      document.body.getAttribute('data-theme-mode') === 'dark';
+    const isDark = detectDarkMode();
 
     const state: MiniSyncState = {
       type: 'STATE_UPDATE',

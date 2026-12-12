@@ -10,6 +10,7 @@ import {
 import FocusPanelHeader from '../../src/components/Pomodoro/FocusPanelHeader.vue';
 import MiniPomodoroCapsule from '../../src/components/Pomodoro/MiniPomodoroCapsule.vue';
 import { MiniWindowManager } from '../../src/utils/mini-window';
+import { formatPomodoroDisplayText } from '../../src/utils/pomodoro';
 
 if (typeof (globalThis as any).PointerEvent === 'undefined') {
   (globalThis as any).PointerEvent = class PointerEvent extends MouseEvent {};
@@ -130,6 +131,56 @@ describe('MiniWindowManager lifecycle and synchronization', () => {
     manager.hide();
     expect(manager.isOpen).toBe(false);
 
+    manager.destroy();
+  });
+
+  it('formatPomodoroDisplayText 与 MiniWindowManager 主题口径一致', () => {
+    expect(formatPomodoroDisplayText({
+      state: 'idle',
+      preferStopwatch: false,
+      preferredMinutes: 25,
+      isStopwatch: false,
+      remainingSeconds: 0,
+      elapsedSeconds: 0,
+      breakRemainingSeconds: 0,
+    })).toBe('25:00');
+    expect(formatPomodoroDisplayText({
+      state: 'idle',
+      preferStopwatch: true,
+      preferredMinutes: 25,
+      isStopwatch: false,
+      remainingSeconds: 0,
+      elapsedSeconds: 0,
+      breakRemainingSeconds: 0,
+    })).toBe('00:00');
+    expect(formatPomodoroDisplayText({
+      state: 'running',
+      preferStopwatch: false,
+      preferredMinutes: 25,
+      isStopwatch: true,
+      remainingSeconds: 0,
+      elapsedSeconds: 125,
+      breakRemainingSeconds: 0,
+    })).toBe('02:05');
+    expect(formatPomodoroDisplayText({
+      state: 'break',
+      preferStopwatch: false,
+      preferredMinutes: 25,
+      isStopwatch: false,
+      remainingSeconds: 0,
+      elapsedSeconds: 0,
+      breakRemainingSeconds: 95,
+    })).toBe('01:35');
+
+    // 复用 detectDarkMode()：思源原生 appearance.mode=1 优先于属性判定为 dark
+    (window as any).siyuan = { config: { appearance: { mode: 1 } } };
+    const posted: any[] = [];
+    const manager = new MiniWindowManager(mockPlugin);
+    (manager as any).channel = { postMessage: (msg: any) => posted.push(msg), close: vi.fn() };
+    manager.broadcastState();
+    expect(posted[0]?.themeMode).toBe('dark');
+    expect(posted[0]?.displayText).toBe('24:10');
+    delete (window as any).siyuan;
     manager.destroy();
   });
 });

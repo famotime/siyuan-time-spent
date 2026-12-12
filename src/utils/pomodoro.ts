@@ -12,6 +12,7 @@ import {
   playCycleCompleteChord,
   playPomodoroCompleteChord,
 } from './audio'
+import { pad2, toMmSs } from './format'
 import Logger from './logger'
 
 export type PomodoroState = 'idle' | 'running' | 'paused' | 'break'
@@ -94,6 +95,32 @@ export function computeTimeBasisFrom(input: PomodoroClockInput): PomodoroTimeBas
       : input.totalSeconds * 1000,
     sweep,
   }
+}
+
+export interface PomodoroDisplayTextInput {
+  state: PomodoroState
+  preferStopwatch: boolean
+  preferredMinutes: number
+  isStopwatch: boolean
+  remainingSeconds: number
+  elapsedSeconds: number
+  breakRemainingSeconds: number
+}
+
+/** 表盘与极简小窗共用的 mm:ss 文本格式化 */
+export function formatPomodoroDisplayText(input: PomodoroDisplayTextInput): string {
+  if (input.state === 'idle') {
+    if (input.preferStopwatch) return '00:00'
+    const mins = Math.max(1, Math.round(input.preferredMinutes || 25))
+    return `${pad2(mins)}:00`
+  }
+  if (input.state === 'break') {
+    return toMmSs(input.breakRemainingSeconds)
+  }
+  if (input.isStopwatch) {
+    return toMmSs(input.elapsedSeconds)
+  }
+  return toMmSs(input.remainingSeconds)
 }
 
 export class PomodoroManager {
@@ -280,16 +307,7 @@ export class PomodoroManager {
         cycleDone: this.cycleCompleted.value >= this.cycleSize.value,
       }
       this.stopTimer()
-      this.state.value = 'idle'
-      this.isStopwatch.value = false
-      this.isBreakPending.value = false
-      const defaultWork = this.plugin.settings?.pomodoroWorkMinutes || 25
-      this.remainingSeconds.value = defaultWork * 60
-      this.totalSeconds.value = defaultWork * 60
-      this.elapsedSeconds.value = 0
-      this.pausedElapsedMs = 0
-      this.currentTaskId.value = null
-      this.currentTaskTitle.value = null
+      this.resetCoreTimers()
       this.sampleTimeBasis()
     }
   }
@@ -645,25 +663,29 @@ export class PomodoroManager {
     }
   }
 
-  private reset() {
-    this.stopTimer()
+  private resetCoreTimers() {
     this.state.value = 'idle'
     this.isStopwatch.value = false
     this.isBreakPending.value = false
-    this.breakKind.value = 'short'
     const defaultWork = this.plugin.settings?.pomodoroWorkMinutes || 25
     this.remainingSeconds.value = defaultWork * 60
     this.totalSeconds.value = defaultWork * 60
     this.elapsedSeconds.value = 0
+    this.pausedElapsedMs = 0
+    this.currentTaskId.value = null
+    this.currentTaskTitle.value = null
+  }
+
+  private reset() {
+    this.stopTimer()
+    this.resetCoreTimers()
+    this.breakKind.value = 'short'
 
     const defaultBreak = (this.plugin.settings?.pomodoroBreakMinutes || 5) * 60
     this.breakRemainingSeconds.value = defaultBreak
     this.breakTotalSeconds.value = defaultBreak
 
     this.resetSessionContext()
-    this.pausedElapsedMs = 0
-    this.currentTaskId.value = null
-    this.currentTaskTitle.value = null
     this.sampleTimeBasis()
   }
 }

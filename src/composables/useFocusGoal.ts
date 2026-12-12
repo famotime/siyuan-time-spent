@@ -64,8 +64,8 @@ export function useFocusGoal(options: UseFocusGoalOptions): FocusGoalBinding {
     const val = focusGoal.value.trim();
     try {
       localStorage.setItem(STORAGE_KEY_FOCUS_GOAL, val);
-      if (plugin && (plugin as any).saveData) {
-        (plugin as any).saveData('focus_goal.json', { goal: val });
+      if (plugin?.saveData) {
+        void plugin.saveData('focus_goal.json', { goal: val });
       }
     } catch (e) {
       // 忽略异常
@@ -118,9 +118,9 @@ export function useFocusGoal(options: UseFocusGoalOptions): FocusGoalBinding {
   };
 
   const restoreFromPlugin = async () => {
-    if (plugin && (plugin as any).loadData) {
+    if (plugin?.loadData) {
       try {
-        const data = await (plugin as any).loadData('focus_goal.json');
+        const data = await plugin.loadData('focus_goal.json');
         if (data && data.goal && !focusGoal.value) {
           focusGoal.value = data.goal;
         }

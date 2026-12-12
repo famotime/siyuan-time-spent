@@ -1,6 +1,8 @@
 import { ref } from 'vue';
 import { fetchSyncPost } from 'siyuan';
 import { getBlockByID } from '../api';
+import { t } from '../i18n';
+import { escapeSqlLiteral } from './format';
 import Logger from './logger';
 
 export interface DocMetaInfo {
@@ -54,6 +56,49 @@ const pendingDocIds = new Set<string>();
 let batchQueue: string[] = [];
 let batchTimer: any = null;
 
+function applyDocMeta(
+  id: string,
+  title: string,
+  boxId: string,
+  hpath: string,
+  tags: string[],
+  fallbackNotebook: string = t('defaultNotebook'),
+): void {
+  const nbName = notebookNames.value[boxId] || boxId || fallbackNotebook;
+  docTitles.value[id] = title;
+  docMetas.value[id] = {
+    id,
+    title,
+    box: boxId,
+    notebookName: nbName,
+    hpath,
+    tags,
+  };
+}
+
+async function fetchSingleDocMetaFallback(id: string): Promise<void> {
+  try {
+    const block = await getBlockByID(id);
+    applyDocMeta(
+      id,
+      block?.content || id,
+      block?.box || '',
+      block?.hpath || '',
+      parseTags((block as any)?.tag),
+    );
+  } catch {
+    docTitles.value[id] = id;
+    docMetas.value[id] = {
+      id,
+      title: id,
+      box: '',
+      notebookName: t('unknownNotebook'),
+      hpath: '',
+      tags: [],
+    };
+  }
+}
+
 async function flushBatch() {
   if (batchQueue.length === 0) return;
   const currentBatch = [...new Set(batchQueue)];
@@ -66,7 +111,7 @@ async function flushBatch() {
     const CHUNK_SIZE = 100;
     for (let i = 0; i < currentBatch.length; i += CHUNK_SIZE) {
       const chunk = currentBatch.slice(i, i + CHUNK_SIZE);
-      const idList = chunk.map((id) => `'${id.replace(/'/g, '')}'`).join(', ');
+      const idList = chunk.map((id) => `'${escapeSqlLiteral(id)}'`).join(', ');
       const stmt = `SELECT id, content, box, hpath, tag FROM blocks WHERE id IN (${idList})`;
 
       const res: any = await fetchSyncPost('/api/query/sql', { stmt });
@@ -74,21 +119,13 @@ async function flushBatch() {
       if (res && res.code === 0 && Array.isArray(res.data)) {
         for (const row of res.data) {
           if (row && row.id) {
-            const title = row.content || row.id;
-            const boxId = row.box || '';
-            const nbName = notebookNames.value[boxId] || boxId || '默认笔记本';
-            const hpath = row.hpath || '';
-            const tags = parseTags(row.tag);
-
-            docTitles.value[row.id] = title;
-            docMetas.value[row.id] = {
-              id: row.id,
-              title,
-              box: boxId,
-              notebookName: nbName,
-              hpath,
-              tags,
-            };
+            applyDocMeta(
+              row.id,
+              row.content || row.id,
+              row.box || '',
+              row.hpath || '',
+              parseTags(row.tag),
+            );
             foundIds.add(row.id);
           }
         }
@@ -97,34 +134,7 @@ async function flushBatch() {
       // 未匹配到的文档块回退或降级
       for (const id of chunk) {
         if (!foundIds.has(id)) {
-          try {
-            const block = await getBlockByID(id);
-            const title = block?.content || id;
-            const boxId = block?.box || '';
-            const nbName = notebookNames.value[boxId] || boxId || '默认笔记本';
-            const hpath = block?.hpath || '';
-            const tags = parseTags((block as any)?.tag);
-
-            docTitles.value[id] = title;
-            docMetas.value[id] = {
-              id,
-              title,
-              box: boxId,
-              notebookName: nbName,
-              hpath,
-              tags,
-            };
-          } catch {
-            docTitles.value[id] = id;
-            docMetas.value[id] = {
-              id,
-              title: id,
-              box: '',
-              notebookName: '未知笔记本',
-              hpath: '',
-              tags: [],
-            };
-          }
+          await fetchSingleDocMetaFallback(id);
         }
         pendingDocIds.delete(id);
       }
@@ -133,36 +143,25 @@ async function flushBatch() {
     Logger.error('Failed to batch fetch titles via SQL:', err);
     // 发生异常时单条降级兜底
     for (const id of currentBatch) {
-      try {
-        const block = await getBlockByID(id);
-        const title = block?.content || id;
-        const boxId = block?.box || '';
-        const nbName = notebookNames.value[boxId] || boxId || '默认笔记本';
-        const hpath = block?.hpath || '';
-        const tags = parseTags((block as any)?.tag);
-
-        docTitles.value[id] = title;
-        docMetas.value[id] = {
-          id,
-          title,
-          box: boxId,
-          notebookName: nbName,
-          hpath,
-          tags,
-        };
-      } catch {
-        docTitles.value[id] = id;
-        docMetas.value[id] = {
-          id,
-          title: id,
-          box: '',
-          notebookName: '未知笔记本',
-          hpath: '',
-          tags: [],
-        };
-      }
+      await fetchSingleDocMetaFallback(id);
       pendingDocIds.delete(id);
     }
+  }
+}
+
+/**
+ * 清空标题与元数据缓存（供测试或工作区重置使用）
+ */
+export function resetTitleCache(): void {
+  docTitles.value = {};
+  docMetas.value = {};
+  notebookNames.value = {};
+  hasLoadedNotebooks = false;
+  pendingDocIds.clear();
+  batchQueue = [];
+  if (batchTimer) {
+    clearTimeout(batchTimer);
+    batchTimer = null;
   }
 }
 
@@ -206,7 +205,7 @@ export function getDocMeta(docId: string): DocMetaInfo {
       id: docId,
       title: docTitles.value[docId] || docId,
       box: '',
-      notebookName: '其他/未知',
+      notebookName: t('otherUnknownNotebook'),
       hpath: '',
       tags: [],
     }

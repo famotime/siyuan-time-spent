@@ -196,17 +196,17 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onUnmounted } from 'vue';
 import { showMessage } from 'siyuan';
 import type TimeSpentPlugin from '../index';
 import type { TimeLog } from '../models/TimeLog';
 import { AIService } from '../utils/ai-service';
+import { formatDateKey } from '../utils/format';
 import { renderMarkdown } from '../utils/markdown';
 import SyTooltip from './Common/SyTooltip.vue';
 import SyIconButton from './Common/SyIconButton.vue';
-import { lsNotebooks, createDocWithMd } from '../api';
 import { t, currentLang } from '../i18n';
-import { openSiYuanDoc } from '../utils';
+import { createDocInOpenNotebook, openSiYuanDoc } from '../utils';
 
 const props = defineProps<{
   visible: boolean;
@@ -238,6 +238,16 @@ const renderedHtml = computed(() => {
   return renderMarkdown(summaryMarkdown.value);
 });
 
+let activeAbortController: AbortController | null = null;
+let summaryRequestSeq = 0;
+
+const cancelActiveSummary = () => {
+  if (activeAbortController) {
+    activeAbortController.abort();
+    activeAbortController = null;
+  }
+};
+
 // 生成总结
 const generateSummary = async () => {
   if (!props.plugin) return;
@@ -248,6 +258,11 @@ const generateSummary = async () => {
     errorMessage.value = '';
     return;
   }
+
+  cancelActiveSummary();
+  const reqId = ++summaryRequestSeq;
+  const controller = new AbortController();
+  activeAbortController = controller;
 
   noConfigError.value = false;
   errorMessage.value = '';
@@ -261,18 +276,29 @@ const generateSummary = async () => {
       scopeTitle: props.scopeTitle,
       scopeType: props.scopeType,
       focusGoal: props.focusGoal,
+      signal: controller.signal,
       onChunk: (_delta, accumulated) => {
-        summaryMarkdown.value = accumulated;
+        if (reqId === summaryRequestSeq && !controller.signal.aborted) {
+          summaryMarkdown.value = accumulated;
+        }
       },
     });
   } catch (err: any) {
+    if (reqId !== summaryRequestSeq || controller.signal.aborted) {
+      return;
+    }
     if (err.message === 'NO_API_KEY' || err.message === 'NO_BASE_URL') {
       noConfigError.value = true;
     } else {
       errorMessage.value = err.message || '未知错误';
     }
   } finally {
-    loading.value = false;
+    if (reqId === summaryRequestSeq) {
+      loading.value = false;
+      if (activeAbortController === controller) {
+        activeAbortController = null;
+      }
+    }
   }
 };
 
@@ -295,16 +321,9 @@ const saveAsSiyuanDoc = async () => {
   if (!summaryMarkdown.value) return;
   isSavingDoc.value = true;
   try {
-    const notebooksRes = await lsNotebooks();
-    const openNotebook = notebooksRes?.notebooks?.find(nb => !nb.closed) || notebooksRes?.notebooks?.[0];
-    if (!openNotebook) {
-      showMessage(t('aiModalSaveDocFailed'), 3000, 'error');
-      return;
-    }
-
     const isEn = currentLang.value === 'en_US';
     const now = new Date();
-    const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const dateStr = formatDateKey(now);
     const folderName = isEn ? 'TimeReview' : '时间复盘';
     const pluginName = isEn ? 'TimeSpent' : '源时记';
     const docPath = `/${folderName}/${pluginName} · ${props.scopeTitle} (${dateStr})`;
@@ -316,11 +335,11 @@ const saveAsSiyuanDoc = async () => {
     const metaGoal = props.focusGoal ? (isEn ? ` | Goal: ${props.focusGoal}` : ` | 专注目标：${props.focusGoal}`) : '';
     const content = `${title}\n\n> ${metaTime} | ${metaSessions}${metaGoal}\n\n${summaryMarkdown.value}`;
 
-    const docId = await createDocWithMd(openNotebook.id, docPath, content);
-    if (docId) {
+    const created = await createDocInOpenNotebook(docPath, content);
+    if (created?.docId) {
       showMessage(t('aiModalSaveDocSuccess'), 3500, 'info');
       // 打开新建的文档
-      openSiYuanDoc(docId);
+      openSiYuanDoc(created.docId);
     } else {
       showMessage(t('aiModalSaveDocFailed'), 3000, 'error');
     }
@@ -346,8 +365,14 @@ watch(() => props.visible, (newVal) => {
   if (newVal) {
     generateSummary();
   } else {
+    cancelActiveSummary();
+    loading.value = false;
     errorMessage.value = '';
   }
+});
+
+onUnmounted(() => {
+  cancelActiveSummary();
 });
 </script>
 
