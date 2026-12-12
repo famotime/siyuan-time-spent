@@ -60,6 +60,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { t } from '../../i18n';
+import { detectDarkMode } from '../../composables/useThemeMode';
 
 const props = defineProps<{
   initialX?: number;
@@ -100,10 +101,7 @@ const phaseClass = computed(() => {
 let channel: BroadcastChannel | null = null;
 
 const syncTheme = () => {
-  const isDark =
-    document.documentElement.getAttribute('data-theme-mode') === 'dark' ||
-    document.body.getAttribute('data-theme-mode') === 'dark';
-  themeMode.value = isDark ? 'dark' : 'light';
+  themeMode.value = detectDarkMode() ? 'dark' : 'light';
 };
 
 // 拖拽逻辑

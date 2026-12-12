@@ -124,7 +124,7 @@ function startAnimation() {
     })
   }
 
-  let startTime = performance.now()
+  const startTime = performance.now()
   const duration = 1600
 
   function render(time: number) {

@@ -196,7 +196,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onUnmounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { showMessage } from 'siyuan';
 import type TimeSpentPlugin from '../index';
 import type { TimeLog } from '../models/TimeLog';
@@ -207,6 +207,7 @@ import SyTooltip from './Common/SyTooltip.vue';
 import SyIconButton from './Common/SyIconButton.vue';
 import { t, currentLang } from '../i18n';
 import { createDocInOpenNotebook, openSiYuanDoc } from '../utils';
+import Logger from '../utils/logger';
 
 const props = defineProps<{
   visible: boolean;
@@ -314,7 +315,7 @@ const generateSummary = async () => {
       errorMessage.value = '';
     } else {
       summaryStatus.value = 'error';
-      errorMessage.value = err.message || '未知错误';
+      errorMessage.value = err.message || t('aiUnknownError');
     }
   } finally {
     if (reqId === summaryRequestSeq && activeAbortController === controller) {
@@ -334,7 +335,7 @@ const copySummary = async () => {
       copySuccessTimer = null;
     }, 2000);
   } catch (err) {
-    console.error('Failed to copy summary:', err);
+    Logger.error('Failed to copy summary:', err);
     showMessage(t('aiSummaryCopyFailed'), 3000, 'error');
   }
 };
@@ -367,7 +368,7 @@ const saveAsSiyuanDoc = async () => {
       showMessage(t('aiModalSaveDocFailed'), 3000, 'error');
     }
   } catch (err) {
-    console.error('Failed to create siyuan doc:', err);
+    Logger.error('Failed to create siyuan doc:', err);
     showMessage(t('aiModalSaveDocFailed'), 3000, 'error');
   } finally {
     isSavingDoc.value = false;
@@ -397,7 +398,21 @@ watch(() => props.visible, (newVal) => {
   }
 });
 
+const handleKeydown = (e: KeyboardEvent) => {
+  if (!props.visible || e.defaultPrevented || e.isComposing) return;
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    handleClose();
+  }
+};
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeydown);
+});
+
 onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown);
   cancelActiveSummary();
   clearCopySuccessTimer();
 });

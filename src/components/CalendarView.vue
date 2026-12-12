@@ -295,8 +295,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue';
 import type { TimeLog } from '../models/TimeLog';
-import { docTitles, fetchDocTitle, getDocMeta } from '../utils/title-cache';
-import { aggregateByTitle, escapeSqlLiteral, formatDateKey, startOfWeekMonday } from '../utils/format';
+import { docMetas, docTitles, getDocMeta } from '../utils/title-cache';
+import { escapeSqlLiteral, formatDateKey, startOfWeekMonday } from '../utils/format';
 import {
   computeActiveScrollTarget,
   computeDocScopeSummary,
@@ -508,13 +508,13 @@ let tooltipRequestSeq = 0;
 
 const showBlockTooltip = async (event: MouseEvent, log: TimeLog) => {
   const reqId = ++tooltipRequestSeq;
-  const cachedMeta = log.docId ? getDocMeta(log.docId) : null;
+  const cachedMeta = log.docId && docMetas.value[log.docId] ? getDocMeta(log.docId) : null;
   hoverTooltip.value.visible = true;
   hoverTooltip.value.hasPomodoro = hasPomodoroMark(log);
   hoverTooltip.value.device = log.device === 'desktop' || log.device === 'mobile' ? log.device : null;
-  hoverTooltip.value.notebook = '';
+  hoverTooltip.value.notebook = cachedMeta?.notebookName || '';
   hoverTooltip.value.path = cachedMeta?.hpath || '';
-  hoverTooltip.value.tags = [];
+  hoverTooltip.value.tags = cachedMeta?.tags || [];
   hoverTooltip.value.title = docTitles.value[log.docId] || log.docId || t('unknownDoc');
   hoverTooltip.value.timeRange = `${formatTime(log.startTime)} - ${formatTime(log.endTime)}`;
   const idleStr = log.idleTime > 0 ? ` (${t('calendarIdleDeducted', { duration: formatDuration(log.idleTime), seconds: log.idleTime })})` : '';

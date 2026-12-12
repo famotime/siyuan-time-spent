@@ -150,6 +150,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import type { PomodoroManager } from '../../utils/pomodoro';
+import { toMmSs } from '../../utils/format';
 import { t } from '../../i18n';
 
 const props = defineProps<{
@@ -192,16 +193,11 @@ const formattedTimer = computed(() => {
   const sec = props.pomodoro?.isStopwatch?.value
     ? (props.pomodoro?.elapsedSeconds?.value ?? 0)
     : (props.pomodoro?.remainingSeconds?.value ?? 0);
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return toMmSs(sec);
 });
 
 const formattedBreakTimer = computed(() => {
-  const sec = props.pomodoro?.breakRemainingSeconds?.value ?? 0;
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return toMmSs(props.pomodoro?.breakRemainingSeconds?.value ?? 0);
 });
 
 const progressPercent = computed(() => {
@@ -249,7 +245,29 @@ const handleStartBreak = () => {
 
 <style scoped>
 .mobile-pomodoro-card {
-  background-color: var(--st-card-bg, var(--b3-theme-surface, rgba(255, 255, 255, 0.05)));
+  background-color: var(--st-bg-surface, var(--b3-theme-surface, #161b22));
   transition: all 200ms ease;
+}
+.sy-card {
+  background-color: var(--st-bg-surface, var(--b3-theme-surface, #161b22));
+}
+.sy-divider {
+  border-color: var(--st-border-subtle, rgba(255, 255, 255, 0.1));
+}
+.sy-text-primary {
+  color: var(--st-text-primary, #f0f6fc);
+}
+.sy-text-secondary {
+  color: var(--st-text-secondary, #8b949e);
+}
+.sy-text-tertiary {
+  color: var(--st-text-tertiary, #6e7681);
+}
+.sy-btn-secondary {
+  background-color: var(--st-bg-elevated, #21262d);
+  border: 1px solid var(--st-border-subtle, rgba(255, 255, 255, 0.1));
+}
+svg.sy-wire-icon {
+  fill: none !important;
 }
 </style>

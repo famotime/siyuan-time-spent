@@ -12,7 +12,6 @@ import {
   nextTick,
   ref,
 } from 'vue'
-import AchievementMoment from '../../src/components/Pomodoro/AchievementMoment.vue'
 import { usePomodoroShortcuts } from '../../src/components/Pomodoro/composables/usePomodoroShortcuts'
 import BreakPanel from '../../src/components/Pomodoro/panels/BreakPanel.vue'
 import ReadyPanel from '../../src/components/Pomodoro/panels/ReadyPanel.vue'
@@ -20,6 +19,8 @@ import RunningPanel from '../../src/components/Pomodoro/panels/RunningPanel.vue'
 import FocusPanelHeader from '../../src/components/Pomodoro/FocusPanelHeader.vue'
 import MobilePomodoroCard from '../../src/components/Pomodoro/MobilePomodoroCard.vue'
 import AfkPromptModal from '../../src/components/AfkPromptModal.vue'
+import AiSummaryModal from '../../src/components/AiSummaryModal.vue'
+import ManualLogModal from '../../src/components/ManualLogModal.vue'
 import CalendarView from '../../src/components/CalendarView.vue'
 
 const wrappers: ReturnType<typeof mount>[] = []
@@ -39,9 +40,6 @@ afterEach(() => {
 const readyProps = {
   isStopwatchMode: false,
   minutes: 25,
-  presets: [15, 25, 45, 60],
-  recommendation: null,
-  smartEnabled: true,
   wheelEnabled: true,
 }
 
@@ -101,9 +99,6 @@ describe('duration controls', () => {
 describe('quiet state controls', () => {
   const props = {
     state: 'running',
-    interruptionEnabled: true,
-    noteDraft: '',
-    previousNotes: [],
     confirmingDiscard: false,
   }
   it('emits pause (not resume) while running', async () => {
@@ -162,17 +157,6 @@ describe('quiet state controls', () => {
     const skipBtn = wrapper.get('.st-pomo-button--quiet')
     await skipBtn.trigger('click')
     expect(wrapper.emitted('skip')).toBeTruthy()
-  })
-  it('completion is an inline status, never a full-screen overlay', () => {
-    const wrapper = render(AchievementMoment, {
-      visible: true,
-      minutes: 25,
-      status: 'error',
-    })
-    expect(wrapper.find('[role="status"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain('未保存')
-    expect(wrapper.find('.fixed').exists()).toBe(false)
-    expect(wrapper.text()).not.toContain('已记录 25')
   })
 })
 
@@ -409,5 +393,37 @@ describe('AfkPromptModal countdown and input protection', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await nextTick()
     expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+})
+
+describe('AiSummaryModal & ManualLogModal Escape handling', () => {
+  it('AiSummaryModal 支持 Escape 键关闭', async () => {
+    const plugin = {
+      getActiveAiConfig: () => ({ apiKey: '', baseUrl: '', model: '' }),
+      openSetting: vi.fn(),
+    } as any
+    const wrapper = render(AiSummaryModal, {
+      visible: true,
+      plugin,
+      logs: [],
+      scopeTitle: 'Today',
+      scopeType: 'day',
+    })
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await nextTick()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('ManualLogModal 支持 Escape 键关闭并阻止事件继续冒泡', async () => {
+    const wrapper = render(ManualLogModal, {
+      visible: true,
+      dateStr: '2026-12-12',
+      docOptions: [{ id: 'doc-1', title: '测试笔记' }],
+    })
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })
+    window.dispatchEvent(ev)
+    await nextTick()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(ev.defaultPrevented).toBe(true)
   })
 })

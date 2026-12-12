@@ -147,10 +147,6 @@ export class PomodoroManager {
   public breakKind = ref<BreakKind>('short')
   public isBreakPending = ref<boolean>(false)
 
-  // —— 打断记录 ——
-  public pendingNote = ref<string>('')
-  public sessionNotes = ref<string[]>([])
-
   // —— 完成仪式 ——
   public lastCompletion = ref<{ at: number, minutes: number, cycleDone: boolean } | null>(null)
   public lastRecord = ref<{
@@ -398,17 +394,6 @@ export class PomodoroManager {
   }
 
   /**
-   * 记录一次打断原因（trim 去空，单次会话最多 5 条）
-   */
-  public recordInterruption(text: string) {
-    const trimmed = (text || '').trim()
-    if (!trimmed) return
-    if (this.sessionNotes.value.length >= 5) return
-    this.sessionNotes.value.push(trimmed)
-    this.pendingNote.value = ''
-  }
-
-  /**
    * 未冻结的归一化进度，供视图层使用
    */
   public computeRawProgress(): number {
@@ -555,11 +540,9 @@ export class PomodoroManager {
   }
 
   /**
-   * 重置本会话的打断备注与完成仪式上下文（会话启动与整体重置共用）
+   * 重置本会话的完成仪式上下文（会话启动与整体重置共用）
    */
   private resetSessionContext() {
-    this.sessionNotes.value = []
-    this.pendingNote.value = ''
     this.lastCompletion.value = null
     this.lastRecord.value = null
   }
@@ -604,17 +587,6 @@ export class PomodoroManager {
     })
   }
 
-  /**
-   * 拼接本次专注的备注：基础结论 + 打断记录（CalendarView 展示位有截断，只取前 2 条）
-   */
-  private buildSessionNote(base: string): string {
-    const notes = this.sessionNotes.value
-    if (notes.length === 0) return base
-    const head = notes.slice(0, 2).join('；')
-    const detail = notes.length > 2 ? `等${notes.length}条` : head
-    return `${base}｜打断×${notes.length}：${detail}`
-  }
-
   private recordPomodoroSession(durationSec: number, isEarlyFinish: boolean) {
     const id = `pomo_${Math.random().toString(36).substring(2, 12)}`
     this.lastRecord.value = {
@@ -640,7 +612,7 @@ export class PomodoroManager {
       pomodoroTargetMin: this.isStopwatch.value
         ? Math.round(durationSec / 60)
         : this.targetMinutes.value,
-      note: this.buildSessionNote(baseNote),
+      note: baseNote,
       ...(this.currentTaskId.value ? { taskId: this.currentTaskId.value } : {}),
       ...(this.currentTaskTitle.value ? { taskTitle: this.currentTaskTitle.value } : {}),
     }

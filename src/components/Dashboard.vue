@@ -276,7 +276,6 @@
         <Charts 
           :logs="activeLogs" 
           :scope-type="calendarMode" 
-          :scope-date-title="currentPeriodLabel" 
           :day-map="scopeDayMap"
           :day-labels="scopeDayLabels" 
         />
@@ -552,7 +551,6 @@
             <Charts 
               :logs="activeLogs" 
               :scope-type="calendarMode" 
-              :scope-date-title="currentPeriodLabel" 
               :day-map="scopeDayMap" 
               :day-labels="scopeDayLabels" 
             />
@@ -810,7 +808,6 @@ const {
   focusGoalSavedTip,
   isEditingFocusGoal,
   editGoalInput,
-  goalInputRef,
   startEditingGoal,
   confirmGoalEdit,
   cancelGoalEdit,
@@ -973,7 +970,7 @@ const handleOpenPomodoro = (event?: MouseEvent) => {
     const anchorEl = (pomodoroBtnRef.value?.$el || pomodoroBtnRef.value || event?.currentTarget) as HTMLElement;
     plugin?.openPomodoro?.({ anchorEl });
   } catch (err) {
-    console.error('Failed to open pomodoro from dashboard:', err);
+    Logger.error('Failed to open pomodoro from dashboard:', err);
   }
 };
 
@@ -1037,16 +1034,15 @@ const handleSelectDate = (d: Date) => {
 };
 
 // ==================== DATA EXPORT ====================
-const handleExport = (range: 'current' | 'all', format: 'csv' | 'json') => {
+const handleExport = async (range: 'current' | 'all', format: 'csv' | 'json') => {
   isExportMenuOpen.value = false;
   let logsToExport = activeLogs.value;
   let prefix = `${calendarMode.value}-${currentPeriodLabel.value}`;
 
   if (range === 'all') {
-    const cached = plugin?.storageManager?.getAllCachedLogs();
-    if (cached && cached.length > 0) {
-      logsToExport = cached;
-    }
+    logsToExport = plugin?.storageManager
+      ? await plugin.storageManager.loadAllLogs()
+      : activeLogs.value;
     prefix = 'siyuan-time-spent-all';
   }
 
@@ -1101,7 +1097,10 @@ const handleGlobalKeyDown = (e: KeyboardEvent) => {
     return;
   }
 
-  if (e.altKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowLeft') {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key === 'Enter') {
+    e.preventDefault();
+    openAiSummaryModal();
+  } else if (e.altKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowLeft') {
     e.preventDefault();
     navigatePeriod(-1);
   } else if (e.altKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowRight') {
@@ -1176,43 +1175,6 @@ watch([calendarMode, currentDate], () => {
   box-shadow: 0 4px 15px -2px rgba(99, 102, 241, 0.08), inset 0 1px 0 0 #ffffff;
 }
 
-.sy-goal-title {
-  color: #ffffff;
-}
-
-:root[data-theme-mode="light"] .sy-goal-title,
-.theme--light .sy-goal-title,
-[data-theme-mode="light"] .sy-goal-title {
-  color: #1e1b4b;
-}
-
-.sy-btn-goal-action {
-  background-color: rgba(99, 102, 241, 0.15);
-  border: 1px solid rgba(99, 102, 241, 0.3);
-  color: #c7d2fe;
-}
-
-.sy-btn-goal-action:hover {
-  background-color: rgba(99, 102, 241, 0.28);
-  color: #ffffff;
-  border-color: rgba(99, 102, 241, 0.5);
-}
-
-:root[data-theme-mode="light"] .sy-btn-goal-action,
-.theme--light .sy-btn-goal-action,
-[data-theme-mode="light"] .sy-btn-goal-action {
-  background-color: #e0e7ff;
-  border: 1px solid #c7d2fe;
-  color: #3730a3;
-}
-
-:root[data-theme-mode="light"] .sy-btn-goal-action:hover,
-.theme--light .sy-btn-goal-action:hover,
-[data-theme-mode="light"] .sy-btn-goal-action:hover {
-  background-color: #c7d2fe;
-  color: #1e1b4b;
-}
-
 .sy-pill-group {
   background-color: var(--st-bg-surface, #161b22);
   border: 1px solid var(--st-border-subtle, rgba(255, 255, 255, 0.1));
@@ -1257,59 +1219,6 @@ watch([calendarMode, currentDate], () => {
   background-color: var(--st-primary-subtle, rgba(99, 102, 241, 0.14));
   border: 1px solid var(--st-primary-border, rgba(99, 102, 241, 0.4));
   color: var(--st-primary, #818cf8);
-}
-
-.sy-goal-icon-badge {
-  background-color: rgba(99, 102, 241, 0.2);
-  border: 1px solid rgba(99, 102, 241, 0.35);
-}
-
-:root[data-theme-mode="light"] .sy-goal-icon-badge,
-.theme--light .sy-goal-icon-badge,
-[data-theme-mode="light"] .sy-goal-icon-badge {
-  background-color: #e0e7ff;
-  border: 1px solid #c7d2fe;
-}
-
-.sy-btn-card-action {
-  background-color: var(--st-bg-elevated, #21262d);
-  border: 1px solid var(--st-border-subtle, rgba(255, 255, 255, 0.15));
-  color: var(--st-text-secondary, #8b949e);
-}
-
-.sy-btn-card-action:hover {
-  background-color: var(--st-bg-hover, rgba(148, 163, 184, 0.16));
-  color: var(--st-text-primary, #ffffff);
-}
-
-.sy-input-field {
-  background-color: var(--st-bg-elevated, #0d1117);
-  border: 1px solid var(--st-border-subtle, rgba(255, 255, 255, 0.15));
-  color: var(--st-text-primary, #f0f6fc);
-}
-
-.sy-input-field:focus {
-  border-color: var(--st-primary, #6366f1);
-  box-shadow: 0 0 0 1px var(--st-primary, #6366f1);
-}
-
-.sy-candidate-pill {
-  background-color: var(--st-bg-subtle, rgba(148, 163, 184, 0.08));
-  border: 1px solid var(--st-border-subtle, rgba(255, 255, 255, 0.1));
-  color: var(--st-text-secondary, #8b949e);
-}
-
-.sy-candidate-pill:hover {
-  background-color: var(--st-primary-subtle, rgba(99, 102, 241, 0.14));
-  color: var(--st-primary, #818cf8);
-  border-color: var(--st-primary-border, rgba(99, 102, 241, 0.4));
-}
-
-.sy-candidate-pill.is-selected {
-  background-color: var(--st-primary-subtle, rgba(99, 102, 241, 0.18));
-  border-color: var(--st-primary, #6366f1);
-  color: var(--st-primary, #818cf8);
-  font-weight: 600;
 }
 
 /* 核心线框图标防御：彻底清除思源主题强行注入的 fill */

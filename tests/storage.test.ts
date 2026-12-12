@@ -89,4 +89,34 @@ describe('StorageManager range loading & deletion', () => {
     const notFound = await storage.deleteLog('2026-12-06', 'non-existent')
     expect(notFound).toBe(false)
   })
+
+  it('loadWeekLogs 复用目录过滤并发加载最近 7 天日志', async () => {
+    vi.mocked(api.readDir).mockResolvedValue([])
+    const loadData = vi.fn().mockResolvedValue([])
+    const storage = new StorageManager({ name: 'siyuan-time-spent', loadData } as any)
+
+    const logs = await storage.loadWeekLogs()
+    expect(logs).toEqual([])
+    expect(api.readDir).toHaveBeenCalledTimes(1)
+    expect(loadData).not.toHaveBeenCalled()
+  })
+
+  it('loadAllLogs 扫描存储目录并仅加载有日志文件的全部历史日期', async () => {
+    vi.mocked(api.readDir).mockResolvedValue([
+      { name: '2026-01-10.json', isDir: false, isSymlink: false, updated: 0 },
+      { name: '2026-12-01_mobile.json', isDir: false, isSymlink: false, updated: 0 },
+    ] as any)
+    const loadData = vi.fn(async (filename: string) => {
+      if (filename === '2026-01-10.json') return [makeLog('jan', 1000)]
+      if (filename === '2026-12-01_mobile.json') return [makeLog('dec', 2000)]
+      return []
+    })
+    const storage = new StorageManager({ name: 'siyuan-time-spent', loadData } as any)
+
+    const allLogs = await storage.loadAllLogs()
+    expect(allLogs.map((l) => l.id)).toEqual(['jan', 'dec'])
+    expect(api.readDir).toHaveBeenCalledTimes(1)
+    expect(loadData).toHaveBeenCalledWith('2026-01-10.json')
+    expect(loadData).toHaveBeenCalledWith('2026-12-01_mobile.json')
+  })
 })

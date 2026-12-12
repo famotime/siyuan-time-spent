@@ -128,21 +128,21 @@ export function usePomodoroPresenter(
           : t('pomodoroBreakSession')
       return `${label} ${displayText.value}`
     }
-    return '源时记'
+    return t('title')
   })
 
   const capsuleTooltip = computed(() => {
     const s = state.value
     if (s === 'running') {
-      return `${t('pomodoroTimerTitle')}: ${displayText.value} · 点击管理`
+      return `${t('pomodoroTimerTitle')}: ${displayText.value} · ${t('pomodoroCapsuleManage')}`
     }
     if (s === 'break') {
       if (pomodoro.isBreakPending.value) {
         return `${t('pomodoroTimerTitle')}: ${t('pomodoroBreakPendingSubtitle')}`
       }
-      return `${t('pomodoroBreakSession')}: ${displayText.value} · 点击查看`
+      return `${t('pomodoroBreakSession')}: ${displayText.value} · ${t('pomodoroCapsuleView')}`
     }
-    return `${t('pomodoroTimerTitle')} · 点击开启专注`
+    return `${t('pomodoroTimerTitle')} · ${t('pomodoroCapsuleStart')}`
   })
 
   const docId = computed(() => {

@@ -19,7 +19,6 @@
           <option value="idle">待机</option>
           <option value="focus">专注</option>
           <option value="paused">暂停</option>
-          <option value="away">离桌</option>
           <option value="break">短休息</option>
           <option value="long-break">长休息</option>
           <option value="saved">完成</option>
@@ -169,9 +168,8 @@ function applyState() {
     sessionStartTime: number
     targetEndTime: number
     pausedElapsedMs: number
-    afkFreezeElapsedMs: number
   }
-  clock.afkFreezeElapsedMs = (1500 - (18 * 60 + 42)) * 1000
+  const elapsedMs = (1500 - (18 * 60 + 42)) * 1000
   if (['break', 'long-break', 'saved', 'error'].includes(state.value)) {
     pomodoro.state.value = 'break'
     pomodoro.breakKind.value = state.value === 'long-break' ? 'long' : 'short'
@@ -194,11 +192,9 @@ function applyState() {
     }
   } else {
     pomodoro.state.value = state.value === 'paused' ? 'paused' : 'running'
-    pomodoro.afkFrozen.value = state.value === 'away'
-    pomodoro.afkIdleSeconds.value = state.value === 'away' ? 183 : 0
-    clock.sessionStartTime = Date.now() - clock.afkFreezeElapsedMs
+    clock.sessionStartTime = Date.now() - elapsedMs
     clock.targetEndTime = clock.sessionStartTime + 1500_000
-    clock.pausedElapsedMs = state.value === 'paused' ? clock.afkFreezeElapsedMs : 0
+    clock.pausedElapsedMs = state.value === 'paused' ? elapsedMs : 0
   }
   // 墙钟基线是采样出来的：直接改 ref 之后必须重新采一次，表盘才认新位置
   pomodoro.sampleTimeBasis()

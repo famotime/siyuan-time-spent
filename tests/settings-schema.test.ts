@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import en from '../src/i18n/en_US.json'
 import zh from '../src/i18n/zh_CN.json'

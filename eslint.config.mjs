@@ -1,127 +1,96 @@
 import antfu from '@antfu/eslint-config'
-import perfectionist from 'eslint-plugin-perfectionist'
 
 export default antfu(
   {
     type: 'lib',
-    stylistic: {
-      indent: 2, // 4, or 'tab'
-      quotes: 'single', // or 'double'
-    },
-
+    // 关闭纯排版风格检查，聚焦潜在逻辑错误、未使用代码与 Vue/TS 核心规范
+    stylistic: false,
     vue: true,
     typescript: true,
-
-    formatters: true,
-
+    formatters: false,
     ignores: [
       'dist',
       'node_modules',
+      'developer_docs',
+      'test-results',
+      '**/.vuecheck-*',
     ],
   },
   {
-    files: [
-      'src/**/*.vue',
-    ],
     rules: {
-    },
-  },
-  {
-    files: [
-      'src/**/*.ts',
-    ],
-    rules: {
-    },
-  },
-  {
-    rules: {
-      'antfu/top-level-function': 'off',
+      'antfu/consistent-list-newline': 'off',
       'antfu/if-newline': 'off',
+      'antfu/top-level-function': 'off',
 
       'eqeqeq': 'off',
-
+      'no-alert': 'off',
       'no-console': 'off',
       'no-empty': 'off',
+      'object-curly-newline': 'off',
+      'object-property-newline': 'off',
+      'object-shorthand': 'off',
+      'prefer-template': 'off',
 
-      'object-curly-newline': ['error', {
-        multiline: true,
-        minProperties: 2,
-        consistent: true,
-      }],
-      'object-property-newline': ['error', {
-        allowAllPropertiesOnSameLine: false,
-      }],
+      'import/consistent-type-specifier-style': 'off',
+      'import/first': 'off',
+      'jsdoc/check-param-names': 'off',
+      'jsdoc/multiline-blocks': 'off',
+      'node/prefer-global/process': 'off',
+      'perfectionist/sort-imports': 'off',
+      'perfectionist/sort-named-imports': 'off',
+      'test/prefer-lowercase-title': 'off',
+      'unicorn/new-for-builtins': 'off',
+      'unicorn/prefer-dom-node-text-content': 'off',
 
-      'style/arrow-parens': ['warn', 'always'],
-      'style/brace-style': 'off',
-      'style/no-multiple-empty-lines': ['warn', {
-        max: 7,
-      }],
-      'style/operator-linebreak': ['warn', 'before', {
-        overrides: {
-          '=': 'ignore',
-        },
-      }],
-      'style/padded-blocks': 'off',
-      'style/quotes': 'off',
+      'regexp/no-super-linear-backtracking': 'off',
+      'regexp/no-unused-capturing-group': 'off',
+      'regexp/optimal-quantifier-concatenation': 'off',
+      'regexp/prefer-w': 'off',
+      'regexp/use-ignore-case': 'off',
 
+      'ts/consistent-type-definitions': 'off',
       'ts/consistent-type-imports': 'off',
       'ts/explicit-function-return-type': 'off',
+      'ts/method-signature-style': 'off',
       'ts/no-require-imports': 'off',
-      'ts/no-use-before-define': 'warn',
+      'ts/no-use-before-define': 'off',
       'ts/prefer-literal-enum-member': 'off',
       'ts/strict-boolean-expressions': 'off',
 
-      'unused-imports/no-unused-vars': 'warn',
-      'unused-imports/no-unused-imports': 'warn',
-      'unicorn/prefer-dom-node-text-content': 'off',
-
-      'format/prettier': 'off',
-
-      'regexp/optimal-quantifier-concatenation': 'warn',
-      'regexp/no-super-linear-backtracking': 'warn',
-      'regexp/no-unused-capturing-group': 'warn',
-
-      'style/comma-dangle': ['error', 'always-multiline'],
-
-      'vue/block-order': ['warn', {
-        order: ['template', 'script', 'style'],
+      'unused-imports/no-unused-imports': 'error',
+      'unused-imports/no-unused-vars': ['error', {
+        args: 'after-used',
+        argsIgnorePattern: '^_',
+        caughtErrors: 'none',
+        vars: 'all',
+        varsIgnorePattern: '^_',
       }],
+
+      'vue/attribute-hyphenation': 'off',
+      'vue/attributes-order': 'off',
+      'vue/block-order': 'off',
       'vue/block-tag-newline': 'off',
-
-      'vue/eqeqeq': ['warn', 'smart'],
-
-      'vue/first-attribute-linebreak': ['warn', {
-        multiline: 'below',
-      }],
-      "vue/no-mutating-props": ["error", {
+      'vue/comma-dangle': 'off',
+      'vue/component-name-in-template-casing': 'off',
+      'vue/custom-event-name-casing': 'off',
+      'vue/define-macros-order': 'off',
+      'vue/eqeqeq': 'off',
+      'vue/first-attribute-linebreak': 'off',
+      'vue/html-closing-bracket-newline': 'off',
+      'vue/html-indent': 'off',
+      'vue/html-self-closing': 'off',
+      'vue/max-attributes-per-line': 'off',
+      'vue/multiline-html-element-content-newline': 'off',
+      'vue/no-mutating-props': ['error', {
         shallowOnly: true,
       }],
-      'vue/max-attributes-per-line': ['error', {
-        singleline: {
-          max: 1,
-        },
-        multiline: {
-          max: 1,
-        },
-      }],
-      'vue/attribute-hyphenation': 'off',
+      'vue/no-required-prop-with-default': 'off',
+      'vue/object-curly-newline': 'off',
+      'vue/object-property-newline': 'off',
+      'vue/singleline-html-element-content-newline': 'off',
+      'vue/space-infix-ops': 'off',
       'vue/v-on-event-hyphenation': 'off',
-
-      'vue/html-self-closing': 'off',
-      'vue/multiline-html-element-content-newline': 'off',
-
       'vue/valid-template-root': 'off',
-
-      'vue/object-curly-newline': ['error', {
-        multiline: true,
-        minProperties: 2,
-        consistent: true,
-      }],
-      'vue/object-property-newline': ['error', {
-        allowAllPropertiesOnSameLine: false,
-        allowMultiplePropertiesPerLine: true,
-      }],
     },
   },
 )

@@ -87,7 +87,6 @@
 </template>
 
 <script setup lang="ts">
-import type { DurationRecommendation } from '../composables/useSmartDuration'
 import {
   computed,
   ref,
@@ -97,9 +96,6 @@ import { t } from '../../../i18n'
 const props = defineProps<{
   isStopwatchMode: boolean
   minutes: number
-  presets: ReadonlyArray<number>
-  recommendation: DurationRecommendation | null
-  smartEnabled: boolean
   wheelEnabled: boolean
 }>()
 const emit = defineEmits<{

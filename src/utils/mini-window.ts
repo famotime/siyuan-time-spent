@@ -122,8 +122,8 @@ export class MiniWindowManager {
       return { x: saved.x, y: saved.y };
     }
     return {
-      x: typeof window !== 'undefined' ? window.innerWidth - width - 40 : 100,
-      y: 60,
+      x: typeof window !== 'undefined' ? Math.max(0, window.innerWidth - width - 40) : 100,
+      y: typeof window !== 'undefined' ? Math.min(60, Math.max(0, window.innerHeight - height - 16)) : 60,
     };
   }
 

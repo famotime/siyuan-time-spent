@@ -123,9 +123,6 @@
             ref="readyPanel"
             :is-stopwatch-mode="pomodoro.preferStopwatch.value"
             :minutes="pomodoro.preferredMinutes.value"
-            :presets="presets"
-            :recommendation="recommendation"
-            :smart-enabled="smartEnabled"
             :wheel-enabled="wheelEnabled"
             @update:isStopwatchMode="$emit('update:preferStopwatch', $event)"
             @update:minutes="$emit('update:preferredMinutes', $event)"
@@ -220,7 +217,6 @@
 import type { PomodoroManager } from '../../utils/pomodoro'
 import type { PomodoroFormKey } from './composables/forms'
 import type { PomodoroView } from './composables/usePomodoroPresenter'
-import type { DurationRecommendation } from './composables/useSmartDuration'
 import {
   computed,
   nextTick,
@@ -253,12 +249,7 @@ const props = defineProps<{
   allowAmbient: boolean
   reduced: boolean
   wheelEnabled: boolean
-  interruptionEnabled: boolean
-  smartEnabled: boolean
-  recommendation: DurationRecommendation | null
-  noteDraft: string
   confirmingDiscard: boolean
-  presets: ReadonlyArray<number>
   today: {
     status: 'idle' | 'loading' | 'ready' | 'error'
     count: number
@@ -281,9 +272,6 @@ const emit = defineEmits<{
   (e: 'finish'): void
   (e: 'confirmDiscard'): void
   (e: 'update:confirmingDiscard', value: boolean): void
-  (e: 'update:noteDraft', value: string): void
-  (e: 'saveNote'): void
-  (e: 'skipNote'): void
   (e: 'startBreak'): void
   (e: 'skipBreak'): void
   (e: 'extendBreak', minutes: number): void

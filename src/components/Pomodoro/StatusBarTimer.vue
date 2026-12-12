@@ -26,12 +26,7 @@
       :allow-ambient="allowAmbient"
       :reduced="reduced"
       :wheel-enabled="wheelEnabled"
-      :interruption-enabled="interruptionEnabled"
-      :smart-enabled="smartEnabled"
-      :recommendation="recommendation"
-      :note-draft="noteDraft"
       :confirming-discard="confirmingDiscard"
-      :presets="presets"
       :today="todayView"
       :completion-visible="completionVisible"
       :completion-minutes="completionMinutes"
@@ -47,9 +42,6 @@
       @finish="pomodoro.finishEarly()"
       @confirmDiscard="discard"
       @update:confirmingDiscard="confirmingDiscard = $event"
-      @update:noteDraft="noteDraft = $event"
-      @saveNote="saveNote"
-      @skipNote="noteDraft = ''"
       @startBreak="pomodoro.startBreakCountdown()"
       @skipBreak="pomodoro.skipBreak()"
       @extendBreak="pomodoro.extendBreak($event)"
@@ -78,10 +70,6 @@ import { fetchDocTitle } from '../../utils/title-cache'
 import { usePomodoroPresenter } from './composables/usePomodoroPresenter'
 import { usePomodoroShortcuts } from './composables/usePomodoroShortcuts'
 import { useReducedMotion } from './composables/useReducedMotion'
-import {
-  POMODORO_PRESETS,
-  useSmartDuration,
-} from './composables/useSmartDuration'
 import { useTodayFocus } from './composables/useTodayFocus'
 import FocusCapsule from './FocusCapsule.vue'
 import FocusPanel from './FocusPanel.vue'
@@ -97,13 +85,11 @@ const panel = ref<{
 } | null>(null)
 const isOpen = ref(false)
 const confirmingDiscard = ref(false)
-const noteDraft = ref('')
 const upcomingDocId = ref<string | null>(null)
 const currentForm = ref<PomodoroFormKey>(
   props.plugin.settings?.pomodoroThemeStyle || 'zen',
 )
 const appearanceError = ref('')
-const presets = POMODORO_PRESETS
 const settingsVersion = ref(0)
 const settings = () => {
   void settingsVersion.value
@@ -114,8 +100,6 @@ const {
   allowAmbient,
   reduced,
 } = useReducedMotion(settings)
-const smartEnabled = computed(() => false)
-const interruptionEnabled = computed(() => false)
 const wheelEnabled = computed(() => true)
 const shortcutEnabled = computed(() => true)
 const view = usePomodoroPresenter(
@@ -124,13 +108,6 @@ const view = usePomodoroPresenter(
   props.pomodoro.preferredMinutes,
   props.pomodoro.preferStopwatch,
   upcomingDocId,
-)
-const smart = useSmartDuration(
-  props.pomodoro,
-  () => props.plugin.storageManager?.loadTodayLogs() ?? Promise.resolve([]),
-)
-const recommendation = computed(() =>
-  smartEnabled.value ? smart.recommendation.value : null,
 )
 const today = useTodayFocus((date) => {
   if (!props.plugin.storageManager)
@@ -202,7 +179,6 @@ function refreshNote() {
 function refreshData() {
   refreshNote()
   void today.refresh()
-  if (smartEnabled.value) void smart.refresh()
 }
 function scheduleMidnight() {
   if (midnightTimer) clearTimeout(midnightTimer)
@@ -243,7 +219,6 @@ function togglePopover() {
 }
 function handleStart() {
   refreshNote()
-  noteDraft.value = ''
   if (props.pomodoro.preferStopwatch.value) {
     props.pomodoro.startStopwatch(upcomingDocId.value ?? undefined)
   }
@@ -257,12 +232,6 @@ function handleStart() {
 function discard() {
   props.pomodoro.discard()
   confirmingDiscard.value = false
-  noteDraft.value = ''
-}
-function saveNote() {
-  if (!noteDraft.value.trim()) return
-  props.pomodoro.recordInterruption(noteDraft.value)
-  noteDraft.value = ''
 }
 function dismissCompletion() {
   completionVisible.value = false

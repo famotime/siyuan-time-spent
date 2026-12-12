@@ -57,7 +57,7 @@ export class SettingManager {
           try {
             this.categorizeSettings(isControlled);
           } catch (err) {
-            console.error("Failed to categorize siyuan-time-spent settings:", err);
+            Logger.error("Failed to categorize siyuan-time-spent settings:", err);
           }
         } else if (retryCount < 50) {
           retryCount++;
@@ -522,7 +522,14 @@ export class SettingManager {
     provider?: string
     model?: string
   } | null): string {
-    const profileText = config?.profileName ? ` (${config.profileName})` : "";
+    const rawName = config?.profileName
+      ? String(config.profileName)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+      : "";
+    const profileText = rawName ? ` (${rawName})` : "";
     const rawTpl = t("settingsAiControlledHint");
     return rawTpl.replace("{profile}", profileText);
   }

@@ -49,7 +49,7 @@
             </svg>
             {{ t('afkCustomCategoryLabel') }}
           </span>
-          <span class="text-[10px] sy-text-tertiary">按回车快捷保存</span>
+          <span class="text-[10px] sy-text-tertiary">{{ t('afkEnterToSaveHint') }}</span>
         </div>
         <div class="flex items-center gap-1.5">
           <input 

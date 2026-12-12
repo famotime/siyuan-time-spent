@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import CalendarView from '../src/components/CalendarView.vue'
 import * as api from '../src/api'
+import { docMetas, docTitles, resetTitleCache } from '../src/utils/title-cache'
 import type { TimeLog } from '../src/models/TimeLog'
 
 vi.mock('../src/api', async (importOriginal) => {
@@ -28,6 +29,7 @@ function makeLog(id: string, startHour: number, duration = 1800): TimeLog {
 describe('CalendarView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    resetTitleCache()
     vi.mocked(api.sql).mockResolvedValue([])
     HTMLElement.prototype.scrollTo = vi.fn()
   })
@@ -132,6 +134,39 @@ describe('CalendarView', () => {
 
     expect(wrapper.text()).toContain('新视图任务')
     expect(wrapper.text()).not.toContain('过期旧任务')
+    wrapper.unmount()
+  })
+
+  it('悬停时间记录时复用 docMetas 缓存展示笔记本名称与标签', async () => {
+    docTitles.value['doc-1'] = '算法笔记'
+    docMetas.value['doc-1'] = {
+      id: 'doc-1',
+      title: '算法笔记',
+      box: 'nb-1',
+      notebookName: '计算机科学',
+      hpath: '/CS/算法笔记',
+      tags: ['算法', '复盘'],
+    }
+
+    const currentDate = new Date(2026, 11, 12)
+    const logs = [makeLog('1', 9, 1800)]
+    const wrapper = mount(CalendarView, {
+      props: {
+        logs,
+        dayMap: { '2026-12-12': logs },
+        mode: 'day',
+        currentDate,
+      },
+      attachTo: document.body,
+    })
+
+    await wrapper.get('.sy-list-item-card').trigger('mouseenter')
+    await Promise.resolve()
+
+    const tooltipText = document.body.textContent || ''
+    expect(tooltipText).toContain('计算机科学')
+    expect(tooltipText).toContain('#算法')
+    expect(tooltipText).toContain('#复盘')
     wrapper.unmount()
   })
 })

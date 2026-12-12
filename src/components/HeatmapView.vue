@@ -228,6 +228,7 @@ const calendarWeeks = computed(() => {
   let currentWeek: DayItem[] = [];
   const curr = new Date(firstMonday);
 
+  // eslint-disable-next-line no-unmodified-loop-condition -- curr 通过 setDate 原地步进以保持本地时区正确性
   while (curr <= end || currentWeek.length > 0) {
     const dateStr = formatDateKey(curr);
     const logs = props.dayMap[dateStr] || [];

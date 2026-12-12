@@ -13,7 +13,7 @@ export function renderMarkdown(md: string): string {
 
   // 2. 代码块处理 ```lang ... ```
   const codeBlocks: string[] = [];
-  html = html.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+  html = html.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, _lang, code) => {
     const placeholder = `__CODE_BLOCK_${codeBlocks.length}__`;
     codeBlocks.push(
       `<pre class="my-3 p-3.5 bg-gray-950/80 border border-gray-800 rounded-xl overflow-x-auto text-xs font-mono text-cyan-200"><code>${code.trim()}</code></pre>`
@@ -33,7 +33,7 @@ export function renderMarkdown(md: string): string {
   html = html.replace(/^#\s+(.+)$/gm, '<h1 class="text-xl font-black text-white mt-4 mb-3 pb-1.5 border-b border-gray-800">$1</h1>');
 
   // 5. 引用块 (> quote)
-  html = html.replace(/^\&gt;\s+(.+)$/gm, '<blockquote class="border-l-4 border-indigo-500/80 pl-3.5 py-1.5 my-2.5 bg-indigo-950/30 rounded-r-lg text-sm text-gray-300 italic">$1</blockquote>');
+  html = html.replace(/^&gt;\s+(.+)$/gm, '<blockquote class="border-l-4 border-indigo-500/80 pl-3.5 py-1.5 my-2.5 bg-indigo-950/30 rounded-r-lg text-sm text-gray-300 italic">$1</blockquote>');
 
   // 6. 表格处理 (简单表格)
   html = html.replace(/((?:\|[^\n]+\|\r?\n)+)/g, (tableMatch) => {

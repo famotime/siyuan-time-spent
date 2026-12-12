@@ -85,11 +85,15 @@ export class StorageManager {
    * Load logs for a specific range of days [startDateStr, endDateStr]
    * 采用 readDir 目录感知与受控并发池（Concurrency Limit），彻底消除串行 I/O 阻塞
    */
-  public async loadLogsForDateRange(startDateStr: string, endDateStr: string): Promise<{ allLogs: TimeLog[], dayMap: Record<string, TimeLog[]> }> {
+  public async loadLogsForDateRange(
+    startDateStr: string,
+    endDateStr: string,
+    prefetchedExistingDates?: Set<string> | null,
+  ): Promise<{ allLogs: TimeLog[], dayMap: Record<string, TimeLog[]> }> {
     const start = parseDateKeyLocal(startDateStr)
     const end = parseDateKeyLocal(endDateStr)
     const dayMap: Record<string, TimeLog[]> = {}
-    let allLogs: TimeLog[] = []
+    const allLogs: TimeLog[] = []
 
     // 1. 生成完整的日期列表
     const dateList: string[] = []
@@ -100,7 +104,9 @@ export class StorageManager {
     }
 
     // 2. 尝试读取目录以获取实际存在文件的日期集合
-    const existingDates = await this.getExistingLogDates()
+    const existingDates = prefetchedExistingDates !== undefined
+      ? prefetchedExistingDates
+      : await this.getExistingLogDates()
 
     // 3. 区分需要向内核读取的日期与可直接判定为空的日期
     const datesToLoad: string[] = []
@@ -109,7 +115,7 @@ export class StorageManager {
         // 命中内存缓存，无需发起 I/O
         const cached = this.cache.get(dStr) || []
         dayMap[dStr] = cached
-        allLogs = allLogs.concat(cached)
+        allLogs.push(...cached)
       } else if (existingDates !== null && !existingDates.has(dStr)) {
         // 存储目录中明确不存在该日期的文件，直接置空并存入缓存
         dayMap[dStr] = []
@@ -132,7 +138,7 @@ export class StorageManager {
           try {
             const logs = await this.loadLogsForDate(dStr)
             dayMap[dStr] = logs
-            allLogs = allLogs.concat(logs)
+            allLogs.push(...logs)
           } catch (err) {
             Logger.error(`Failed to load logs for date ${dStr}`, err)
             dayMap[dStr] = []
@@ -191,6 +197,23 @@ export class StorageManager {
   }
 
   /**
+   * 扫描存储目录并加载全部历史日志（readDir 失败或无文件时回退到内存缓存）
+   */
+  public async loadAllLogs(): Promise<TimeLog[]> {
+    const existingDates = await this.getExistingLogDates()
+    if (!existingDates || existingDates.size === 0) {
+      return this.getAllCachedLogs()
+    }
+    const sortedDates = Array.from(existingDates).sort()
+    const { allLogs } = await this.loadLogsForDateRange(
+      sortedDates[0],
+      sortedDates[sortedDates.length - 1],
+      existingDates,
+    )
+    return allLogs
+  }
+
+  /**
    * Load logs for a week starting at weekStartDate (Monday) or 7-day span
    */
   public async loadLogsForWeek(startDate: Date): Promise<{ allLogs: TimeLog[], dayMap: Record<string, TimeLog[]> }> {
@@ -200,21 +223,11 @@ export class StorageManager {
   }
 
   public async loadWeekLogs(): Promise<TimeLog[]> {
-    let allLogs: TimeLog[] = []
-    // Load logs from 6 days ago up to today
-    for (let i = 6; i >= 0; i--) {
-      const dateStr = this.getDateStringFromDaysAgo(i)
-      const logs = await this.loadLogsForDate(dateStr)
-      allLogs = allLogs.concat(logs)
-    }
+    const { allLogs } = await this.loadLogsForDateRange(
+      this.getDateStringFromDaysAgo(6),
+      this.getTodayString(),
+    )
     return allLogs
-  }
-
-  public async saveTodayLogs(logs: TimeLog[]): Promise<void> {
-    const dateStr = this.getTodayString()
-    const filename = `${dateStr}.json`
-    this.cache.set(dateStr, logs)
-    await this.plugin.saveData(filename, logs)
   }
 
   public async appendLog(log: TimeLog): Promise<void> {
@@ -265,13 +278,6 @@ export class StorageManager {
     const d = new Date()
     d.setDate(d.getDate() - daysAgo)
     return this.formatDate(d)
-  }
-
-  public async saveLogsForDate(dateStr: string, logs: TimeLog[]): Promise<void> {
-    const isMobile = (this.plugin as any)?.isMobile ?? false
-    const filename = isMobile ? `${dateStr}_mobile.json` : `${dateStr}.json`
-    this.cache.set(dateStr, logs)
-    await this.plugin.saveData(filename, logs)
   }
 
   public async deleteLog(dateStr: string, logId: string): Promise<boolean> {

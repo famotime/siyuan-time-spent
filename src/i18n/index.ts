@@ -1,4 +1,4 @@
-import { ref, computed } from 'vue';
+import { ref } from 'vue';
 import zh_CN from './zh_CN.json';
 import en_US from './en_US.json';
 import Logger from '../utils/logger';
@@ -179,7 +179,7 @@ export function initI18n(initialSetting: LangSetting = 'auto') {
 
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['lang', 'data-theme-mode', 'class'],
+      attributeFilter: ['lang'],
     });
   }
 

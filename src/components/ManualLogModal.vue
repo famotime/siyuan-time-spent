@@ -43,7 +43,7 @@
               {{ t('manualLogDocLabel') }}
             </label>
             <span class="text-[11px] sy-text-tertiary font-tabular">
-              共 {{ availableDocs.length }} 个候选文档
+              {{ t('manualLogCandidateCount', { count: availableDocs.length }) }}
             </span>
           </div>
           <div class="relative flex items-center">
@@ -90,7 +90,7 @@
 
           <!-- 快捷时长预设 -->
           <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <span class="text-[11px] sy-text-tertiary select-none mr-0.5">快捷时长:</span>
+            <span class="text-[11px] sy-text-tertiary select-none mr-0.5">{{ t('manualLogQuickDuration') }}</span>
             <button 
               v-for="preset in quickDurationPresets" 
               :key="preset.mins"
@@ -134,7 +134,7 @@
               </svg>
             </div>
             <div class="flex flex-col">
-              <span class="font-medium sy-text-primary">预计有效专注时长</span>
+              <span class="font-medium sy-text-primary">{{ t('manualLogEstimatedDuration') }}</span>
               <span class="text-[11px] font-mono sy-text-tertiary font-tabular">{{ startTimeStr }} ~ {{ endTimeStr }}</span>
             </div>
           </div>
@@ -173,7 +173,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
-import { t, formatDurationI18n, currentLang } from '../i18n';
+import { t, formatDurationI18n } from '../i18n';
 import { parseDateKeyLocal } from '../utils/format';
 import type { TimeLog } from '../models/TimeLog';
 
@@ -285,8 +285,10 @@ const handleClose = () => {
 };
 
 const handleKeydown = (e: KeyboardEvent) => {
-  if (!props.visible) return;
+  if (!props.visible || e.defaultPrevented || e.isComposing) return;
   if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
     handleClose();
   }
 };

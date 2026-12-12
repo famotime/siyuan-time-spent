@@ -78,7 +78,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { use } from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
 import { PieChart, BarChart, LineChart } from 'echarts/charts';
@@ -112,13 +112,11 @@ const props = withDefaults(
   defineProps<{
     logs: TimeLog[];
     scopeType: 'day' | 'week' | 'month' | 'year';
-    scopeDateTitle?: string;
     dayMap?: Record<string, TimeLog[]>;
     dayLabels?: { key: string; label: string }[];
   }>(),
   {
     scopeType: 'day',
-    scopeDateTitle: '',
     dayMap: () => ({}),
     dayLabels: () => [],
   }
@@ -161,15 +159,16 @@ const themeColors = computed(() => {
 watch(
   () => props.logs,
   (newLogs) => {
-    if (newLogs) {
-      newLogs.forEach((log) => {
-        if (log.docId) {
-          fetchDocTitle(log.docId);
-        }
-      });
+    if (!newLogs || newLogs.length === 0) return;
+    const seen = new Set<string>();
+    for (const log of newLogs) {
+      if (log.docId && !seen.has(log.docId) && !docTitles.value[log.docId]) {
+        seen.add(log.docId);
+        fetchDocTitle(log.docId);
+      }
     }
   },
-  { immediate: true, deep: true }
+  { immediate: true }
 );
 
 // 1. 按文档聚合

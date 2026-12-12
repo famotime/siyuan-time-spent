@@ -40,7 +40,6 @@ siyuan-time-spent/
 | `daily-note.ts` | 116 | 日记自动沉淀：SQL 找/建日记文档（单引号转义 + 复用 `createDocInOpenNotebook`）、生成折叠摘要块 |
 | `idle-watcher.ts` | 104 | 活动事件监听 + 1s 轮询闲置判定；超 AFK 阈值广播 `afk-detected`（离桌归因） |
 | `ai-service.ts` | 322 | AI 复盘：`normalizeEndpoint` / 表驱动双语 `buildPrompt` / SSE 流式生成与 `AbortSignal` 监听生命周期清理 |
-| `ai-export.ts` | 71 | 中文 Markdown 复盘报告生成 |
 | `exporter.ts` | 130 | CSV/JSON 导出（BOM、转义） |
 | `markdown.ts` | 104 | 正则 Markdown→HTML（防 XSS 转义） |
 | `audio.ts` | 83 | WebAudio 和弦提示音 |
@@ -58,11 +57,11 @@ siyuan-time-spent/
 | `src/components/CalendarView.vue`（783 行） | 日/周/月日历编排、拾事排期叠加、Tooltip 缓存与竞态守卫；布局算法调用 `utils/calendar-layout` |
 | `src/components/Calendar/` | 日历子组件：`CalendarTimeBlock.vue`（日/周共享时段色块）、`CalendarMonthView.vue`（月历 42 格矩阵）、`CalendarTooltip.vue`（悬浮详情卡） |
 | `src/components/Charts.vue`（616 行） | ECharts 图表：趋势图公共骨架 `buildTrendOption` + 渐变助手，环形图/排行图 |
-| `src/components/HeatmapView.vue` / `Timeline.vue` | 年度热力图 / 活动时间线 |
+| `src/components/HeatmapView.vue` | 年度热力图 |
 | `src/components/AiSummaryModal.vue`（476 行） | AI 复盘弹窗（支持关闭/重开自动中止在途流式请求，复用 `createDocInOpenNotebook` 沉淀笔记） |
 | `src/components/AfkPromptModal.vue` / `ManualLogModal.vue` | 离桌归因提醒卡片 / 手动补录弹窗（使用 `parseDateKeyLocal` 本地日期解析与全量 i18n） |
 | `src/components/Pomodoro/` | 番茄钟子树：`StatusBarTimer`（宿主）→ `FocusPanel`（651 行，位置拖拽抽至 `composables/usePanelPosition.ts`）→ panels/dials/composables；视图模型统一走 `usePomodoroPresenter` |
-| `src/components/Common/`、`SiyuanTheme/` | 通用小组件（`DeviceBadge.vue`、`LucideIcon.vue`、`SyIconButton.vue`、`SyTooltip.vue`）与思源主题风格基础控件 |
+| `src/components/Common/` | 通用小组件（`DeviceBadge.vue`、`LucideIcon.vue`、`SyIconButton.vue`、`SyTooltip.vue`） |
 
 ## 模型与类型
 

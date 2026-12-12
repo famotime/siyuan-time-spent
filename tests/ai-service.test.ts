@@ -180,7 +180,7 @@ describe('AIService.generateSummary', () => {
   it('区分外部取消与超时 AbortError 提示', async () => {
     const externalController = new AbortController()
     externalController.abort()
-    globalThis.fetch = vi.fn().mockImplementation((_url, init: RequestInit) => {
+    globalThis.fetch = vi.fn().mockImplementation((_url, _init: RequestInit) => {
       return Promise.reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }))
     })
 

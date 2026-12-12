@@ -76,7 +76,7 @@ test('Escape closes the panel and returns focus to capsule', async ({
   await expect(page.locator('.sy-pomo-capsule')).toBeFocused()
 })
 
-for (const state of ['idle', 'away', 'break', 'long-break', 'saved', 'error']) {
+for (const state of ['idle', 'break', 'long-break', 'saved', 'error']) {
   test(`small screen ${state}`, async ({ page }, testInfo) => {
     await page.setViewportSize({
       width: 320,
@@ -94,12 +94,6 @@ for (const state of ['idle', 'away', 'break', 'long-break', 'saved', 'error']) {
     )
     await panel.screenshot({ path: testInfo.outputPath(`narrow-${state}.png`) })
     if (state === 'error') await expect(panel).toContainText('专注记录未保存')
-    if (state === 'away') {
-      await expect(panel).toContainText('计时仍继续')
-      await expect(panel.getByRole('button', { name: '继续专注' })).toHaveCount(
-        0,
-      )
-    }
   })
 }
 
@@ -203,16 +197,15 @@ test('colors the status capsule per phase', async ({ page }) => {
   await page.goto('/?state=break')
   await page.waitForSelector('.sy-pomo-capsule')
   const rest = await capsuleColors(page)
-  await page.goto('/?state=away')
+  await page.goto('/?state=idle')
   await page.waitForSelector('.sy-pomo-capsule')
-  const frozen = await capsuleColors(page)
-  // 三种运行时状态必须彼此可辨，且都不是待机的通配色
+  const idle = await capsuleColors(page)
+  // 运行态与休息态必须彼此可辨，且不同于待机态
   expect(focus.color).not.toBe(rest.color)
-  expect(focus.color).not.toBe(frozen.color)
-  expect(rest.color).not.toBe(frozen.color)
+  expect(focus.color).not.toBe(idle.color)
+  expect(rest.color).not.toBe(idle.color)
   expect(focus.color).toBe('rgb(180, 83, 9)')
   expect(rest.color).toBe('rgb(15, 118, 110)')
-  expect(frozen.color).toBe('rgb(71, 85, 105)')
 })
 
 test('announces a finished session to screen readers while the panel is closed', async ({

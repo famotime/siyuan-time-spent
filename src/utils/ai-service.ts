@@ -1,10 +1,9 @@
 import type TimeSpentPlugin from "../index";
 import type { TimeLog } from "../models/TimeLog";
-import { AIExportManager } from "./ai-export";
 import { aggregateByTitle } from "./format";
 import { docTitles } from "./title-cache";
 import Logger from "./logger";
-import { currentLang, formatDurationI18n } from "../i18n";
+import { currentLang, formatDurationI18n, t } from "../i18n";
 
 export interface AISummaryRequestOptions {
   plugin: TimeSpentPlugin;
@@ -113,7 +112,7 @@ export class AIService {
    * 规范化 OpenAI 兼容的 chat/completions URL
    */
   public static normalizeEndpoint(baseUrl: string): string {
-    let url = (baseUrl || "").trim().replace(/\/+$/, "");
+    const url = (baseUrl || "").trim().replace(/\/+$/, "");
     if (!url) return "https://api.openai.com/v1/chat/completions";
 
     if (url.endsWith("/chat/completions")) {
@@ -314,8 +313,8 @@ export class AIService {
     } catch (err: any) {
       if (err.name === "AbortError") {
         const msg = timedOut
-          ? `请求超时（限制 ${timeoutSeconds} 秒）`
-          : "请求已被手动取消";
+          ? t("aiRequestTimeout", { seconds: timeoutSeconds })
+          : t("aiRequestAborted");
         const abortErr = new Error(msg);
         abortErr.name = "AbortError";
         throw abortErr;
