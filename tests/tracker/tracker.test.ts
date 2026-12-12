@@ -186,4 +186,68 @@ describe('TimeTracker session settlement (regression guard)', () => {
 
     expect(storage.appendLog).not.toHaveBeenCalled()
   })
+
+  it('stop 在初始探测定时器触发前调用时不会复活幽灵会话', () => {
+    const host = document.createElement('div')
+    host.className = 'layout__wnd--active'
+    const protyle = document.createElement('div')
+    protyle.className = 'protyle'
+    const wysiwyg = document.createElement('div')
+    wysiwyg.className = 'protyle-wysiwyg'
+    wysiwyg.setAttribute('data-doc-type', 'NodeDocument')
+    wysiwyg.setAttribute('data-node-id', 'doc-ghost')
+    protyle.appendChild(wysiwyg)
+    host.appendChild(protyle)
+    document.body.appendChild(host)
+
+    try {
+      const plugin = createPluginMock()
+      const storage = createStorageMock()
+      const tracker = new TimeTracker(plugin as any, storage as any)
+
+      tracker.start()
+      vi.advanceTimersByTime(100)
+      tracker.stop()
+      vi.advanceTimersByTime(1000)
+
+      expect(tracker.getCurrentDocId()).toBeNull()
+    } finally {
+      host.remove()
+    }
+  })
+
+  it('切后台再唤醒后不会把休眠期间的旧闲置时间倒灌到新会话', () => {
+    const plugin = createPluginMock()
+    const storage = createStorageMock()
+    const tracker = new TimeTracker(plugin as any, storage as any, 300, 5)
+
+    tracker.start()
+    vi.advanceTimersByTime(600)
+    emitSwitch(plugin, 'doc-before-sleep')
+    // 睡前 4 分钟无操作（尚未达到 5 分钟闲置阈值）
+    vi.advanceTimersByTime(240_000)
+
+    // 切后台 / 休眠 20 分钟
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    vi.advanceTimersByTime(20 * 60_000)
+
+    // 唤醒并开启新文档会话
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    vi.advanceTimersByTime(500)
+    emitSwitch(plugin, 'doc-after-wake')
+
+    // 唤醒后推进 10 秒并产生一次交互，新会话不应被扣掉睡前/休眠期间的 24 分钟
+    vi.advanceTimersByTime(10_000)
+    document.dispatchEvent(new Event('mousemove'))
+    vi.advanceTimersByTime(20_000)
+    tracker.stop()
+
+    expect(storage.appendLog).toHaveBeenCalledTimes(2)
+    const afterWake = storage.appendLog.mock.calls[1][0] as TimeLog
+    expect(afterWake.docId).toBe('doc-after-wake')
+    expect(afterWake.idleTime).toBe(0)
+    expect(afterWake.duration).toBe(30)
+  })
 })

@@ -14,6 +14,8 @@ export class TimeTracker {
     private currentDocId: string | null = null;
     private currentSessionStart: number = 0;
     private currentSessionIdleTime: number = 0;
+    private isRunning: boolean = false;
+    private detectTimerId: ReturnType<typeof setTimeout> | null = null;
 
     // 缓存绑定后的处理器引用，保证 start() 注册与 stop() 注销使用同一实例
     private readonly boundSwitchProtyle: (event: any) => void = this.handleSwitchProtyle.bind(this);
@@ -48,6 +50,8 @@ export class TimeTracker {
     }
 
     public start() {
+        if (this.isRunning) return;
+        this.isRunning = true;
         this.idleWatcher.start();
 
         // Listen to document switch events
@@ -62,26 +66,44 @@ export class TimeTracker {
         window.addEventListener('pagehide', this.boundPageHide);
 
         // 探测思源启动时默认已打开的文档，避免首篇文档未切换前漏记
-        setTimeout(() => {
+        this.scheduleDetectInitialDocument(500);
+    }
+
+    private clearDetectTimer() {
+        if (this.detectTimerId !== null) {
+            clearTimeout(this.detectTimerId);
+            this.detectTimerId = null;
+        }
+    }
+
+    private scheduleDetectInitialDocument(delayMs: number) {
+        this.clearDetectTimer();
+        if (!this.isRunning) return;
+        this.detectTimerId = setTimeout(() => {
+            this.detectTimerId = null;
+            if (!this.isRunning) return;
             this.detectInitialDocument();
-        }, 500);
+        }, delayMs);
     }
 
     private handleVisibilityChange() {
         if (document.visibilityState === 'hidden') {
             Logger.log('Page hidden or app suspended in background, flushing session...');
+            this.clearDetectTimer();
             this.finishCurrentSession();
+            this.idleWatcher.reset();
         } else if (document.visibilityState === 'visible') {
             Logger.log('Page visible again, detecting active document...');
-            setTimeout(() => {
-                this.detectInitialDocument();
-            }, 300);
+            this.idleWatcher.reset();
+            this.scheduleDetectInitialDocument(300);
         }
     }
 
     private handlePageHide() {
         Logger.log('Page hide triggered, flushing session...');
+        this.clearDetectTimer();
         this.finishCurrentSession();
+        this.idleWatcher.reset();
     }
 
     public detectInitialDocument() {
@@ -111,6 +133,8 @@ export class TimeTracker {
     }
 
     public stop() {
+        this.isRunning = false;
+        this.clearDetectTimer();
         this.idleWatcher.stop();
         this.plugin.eventBus.off('switch-protyle', this.boundSwitchProtyle);
         window.removeEventListener('focus', this.boundWindowFocus);
@@ -144,10 +168,9 @@ export class TimeTracker {
     private handleWindowFocus() {
         if (this.strictWindowFocus) {
             Logger.log('Strict window focus: window focused, resuming tracking...');
+            this.idleWatcher.reset();
             if (!this.currentDocId) {
-                setTimeout(() => {
-                    this.detectInitialDocument();
-                }, 200);
+                this.scheduleDetectInitialDocument(200);
             }
         }
     }
@@ -155,7 +178,9 @@ export class TimeTracker {
     private handleWindowBlur() {
         if (this.strictWindowFocus) {
             Logger.log('Strict window focus: window blurred, flushing current session...');
+            this.clearDetectTimer();
             this.finishCurrentSession();
+            this.idleWatcher.reset();
         }
     }
 

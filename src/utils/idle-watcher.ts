@@ -45,15 +45,24 @@ export class IdleWatcher {
     }
 
     public start() {
-        this.lastActivity = Date.now();
-        this.isIdle = false;
-        
+        if (this.checkIntervalId !== null) return;
+        this.reset();
+
         this.activityEvents.forEach(event => {
             document.addEventListener(event, this.boundActivityHandler, { passive: true });
         });
-        
+
         // Check for idle status every second
         this.checkIntervalId = setInterval(() => this.checkIdleStatus(), 1000);
+    }
+
+    /**
+     * 重置活动锚点与闲置标志，避免切后台或系统休眠期间的旧时间戳倒灌到新会话
+     */
+    public reset() {
+        this.lastActivity = Date.now();
+        this.isIdle = false;
+        this.idleStartTime = 0;
     }
 
     public stop() {
@@ -64,6 +73,8 @@ export class IdleWatcher {
             clearInterval(this.checkIntervalId);
             this.checkIntervalId = null;
         }
+        this.isIdle = false;
+        this.idleStartTime = 0;
     }
 
     private handleActivity() {
