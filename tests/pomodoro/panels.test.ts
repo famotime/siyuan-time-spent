@@ -324,8 +324,9 @@ describe('CalendarView Pomodoro mark and idle time formatting', () => {
     await nextTick()
 
     const text = wrapper.text()
-    // Both should display Pomodoro mark 🍅
-    expect(text).toContain('🍅')
+    // Both should display Lucide Pomodoro mark
+    const pomodoroMarks = wrapper.findAll('[data-pomodoro-mark] svg')
+    expect(pomodoroMarks.length).toBeGreaterThan(0)
     // Idle time should be formatted into minutes/seconds instead of raw seconds
     expect(text).toContain('10分')
     expect(text).not.toContain('600s')

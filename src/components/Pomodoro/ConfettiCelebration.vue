@@ -12,7 +12,13 @@
     />
     <div class="sy-confetti-banner">
       <div class="sy-confetti-badge">
-        <span class="sy-confetti-title">{{ t('pomodoroCelebrationTitle') }}</span>
+        <span class="sy-confetti-title">
+          <LucideIcon
+            name="party-popper"
+            class="sy-confetti-icon"
+          />
+          <span>{{ t('pomodoroCelebrationTitle') }}</span>
+        </span>
         <span class="sy-confetti-sub">{{ t('pomodoroCelebrationSubtitle') }}</span>
       </div>
     </div>
@@ -27,6 +33,7 @@ import {
   ref,
 } from 'vue'
 import { t } from '../../i18n'
+import LucideIcon from '../Common/LucideIcon.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -217,10 +224,19 @@ onUnmounted(() => {
   backdrop-filter: blur(8px);
 }
 .sy-confetti-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 14px;
   font-weight: 700;
   color: var(--st-pomo-ink, #ffffff);
   letter-spacing: 0.02em;
+}
+.sy-confetti-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--st-pomo-accent, #6366f1);
+  flex-shrink: 0;
 }
 .sy-confetti-sub {
   font-size: 11px;

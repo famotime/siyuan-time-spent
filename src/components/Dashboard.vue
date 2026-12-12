@@ -621,7 +621,10 @@
           <!-- 专注目标简要卡片 (如已设定) -->
           <div v-if="focusGoal" class="focus-goal-hero-card rounded-xl p-3 flex items-center justify-between gap-2 shadow-xs">
             <div class="flex items-center gap-2 min-w-0">
-              <span class="text-xs font-bold text-indigo-400 shrink-0">🎯 {{ t('focusGoalHeroBadge') }}:</span>
+              <span class="inline-flex items-center gap-1 text-xs font-bold text-indigo-400 shrink-0">
+                <LucideIcon name="target" class="w-3.5 h-3.5 shrink-0" />
+                <span>{{ t('focusGoalHeroBadge') }}:</span>
+              </span>
               <span class="text-xs font-semibold sy-text-primary truncate">{{ focusGoal }}</span>
             </div>
             <button 
@@ -875,6 +878,7 @@ import AfkPromptModal from './AfkPromptModal.vue';
 import MobilePomodoroCard from './Pomodoro/MobilePomodoroCard.vue';
 import SyTooltip from './Common/SyTooltip.vue';
 import SyIconButton from './Common/SyIconButton.vue';
+import LucideIcon from './Common/LucideIcon.vue';
 import type { TimeLog } from '../models/TimeLog';
 import { usePlugin } from '../main';
 import { AIExportManager } from '../utils/ai-export';

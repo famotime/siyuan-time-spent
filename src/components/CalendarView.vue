@@ -17,11 +17,12 @@
             <button
               type="button"
               @click="showPlannedBlocks = !showPlannedBlocks"
-              class="px-2 py-0.5 rounded-md text-xs border transition-colors cursor-pointer"
+              class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs border transition-colors cursor-pointer"
               :class="showPlannedBlocks ? 'border-amber-500/50 bg-amber-500/15 text-amber-400' : 'sy-divider sy-text-tertiary'"
               :title="t('calendarTogglePlannedTooltip')"
             >
-              📋 {{ t('calendarPlannedLabel') }}
+              <LucideIcon name="clipboard-list" class="w-3.5 h-3.5 shrink-0" />
+              <span>{{ t('calendarPlannedLabel') }}</span>
             </button>
             <span class="text-xs sy-text-secondary font-mono font-tabular">{{ t('calendarTotalRecords', { count: currentDayLogs.length }) }}</span>
           </div>
@@ -49,7 +50,7 @@
                    @click="handlePlanClick(pBlock.plan)">
                 <div class="flex items-center justify-between text-xs text-amber-500 dark:text-amber-300 font-medium truncate">
                   <span class="truncate flex items-center gap-1 min-w-0">
-                    <span class="shrink-0">📋</span>
+                    <LucideIcon name="clipboard-list" class="w-3.5 h-3.5 shrink-0" />
                     <span class="truncate">{{ pBlock.plan.content }}</span>
                   </span>
                   <span class="text-[11px] font-mono shrink-0 ml-2 opacity-80">{{ pBlock.timeLabel }} · {{ pBlock.plan.durationMin }}m</span>
@@ -79,7 +80,14 @@
                    @mouseleave="handleBlockMouseLeave">
                 <div class="px-2.5 py-1 flex items-center justify-between text-white drop-shadow font-semibold text-xs truncate">
                   <span class="truncate flex items-center gap-1 min-w-0">
-                    <span v-if="hasPomodoroMark(block.log)" class="shrink-0 select-none text-xs leading-none" :title="t('pomodoro')">🍅</span>
+                    <span
+                      v-if="hasPomodoroMark(block.log)"
+                      class="shrink-0 select-none inline-flex items-center text-white/95 drop-shadow-xs"
+                      data-pomodoro-mark
+                      :title="t('pomodoro')"
+                    >
+                      <LucideIcon name="timer" class="w-3.5 h-3.5" />
+                    </span>
                     <DeviceBadge
                       v-if="canShowDeviceOnBlock(block)"
                       :device="block.log.device"
@@ -166,7 +174,14 @@
             <div class="flex justify-between items-start mb-1">
               <div class="font-semibold text-xs sy-text-primary group-hover:text-indigo-400 transition-colors line-clamp-1 flex items-center gap-1.5 min-w-0">
                 <span class="w-2.5 h-2.5 rounded-full shrink-0 shadow-xs" :style="{ backgroundColor: getDocColor(log.docId) }"></span>
-                <span v-if="hasPomodoroMark(log)" class="shrink-0 select-none text-xs leading-none flex items-center" :title="t('pomodoro')">🍅</span>
+                <span
+                  v-if="hasPomodoroMark(log)"
+                  class="shrink-0 select-none inline-flex items-center text-rose-600 dark:text-rose-400"
+                  data-pomodoro-mark
+                  :title="t('pomodoro')"
+                >
+                  <LucideIcon name="timer" class="w-3.5 h-3.5" />
+                </span>
                 <span v-if="log.type === 'offline'" class="text-xs px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-500 font-mono shrink-0 select-none">线下</span>
                 <span v-else-if="log.type === 'manual'" class="text-xs px-1.5 py-0.2 rounded bg-cyan-500/15 text-cyan-500 font-mono shrink-0 select-none">补录</span>
                 <DeviceBadge :device="log.device" variant="list" />
@@ -252,7 +267,10 @@
                    :style="{ top: `${pBlock.top}px`, height: `${pBlock.height}px` }"
                    :title="`${pBlock.timeLabel} · ${pBlock.plan.content}`"
                    @click="handlePlanClick(pBlock.plan)">
-                <div class="truncate font-medium">📋 {{ pBlock.plan.content }}</div>
+                <div class="truncate font-medium flex items-center gap-1 min-w-0">
+                  <LucideIcon name="clipboard-list" class="w-3 h-3 shrink-0" />
+                  <span class="truncate">{{ pBlock.plan.content }}</span>
+                </div>
               </div>
             </template>
 
@@ -276,7 +294,14 @@
                  @mousemove="updateBlockTooltip($event)"
                  @mouseleave="handleBlockMouseLeave">
               <div class="px-1.5 py-0.5 font-semibold text-white/95 truncate leading-tight drop-shadow-xs text-xs flex items-center gap-1 min-w-0">
-                <span v-if="hasPomodoroMark(block.log)" class="shrink-0 select-none text-[11px] leading-none" :title="t('pomodoro')">🍅</span>
+                <span
+                  v-if="hasPomodoroMark(block.log)"
+                  class="shrink-0 select-none inline-flex items-center text-white/95 drop-shadow-xs"
+                  data-pomodoro-mark
+                  :title="t('pomodoro')"
+                >
+                  <LucideIcon name="timer" class="w-3 h-3" />
+                </span>
                 <DeviceBadge
                   v-if="canShowDeviceOnBlock(block)"
                   :device="block.log.device"
@@ -363,7 +388,14 @@
         }"
       >
         <div class="font-bold text-xs sm:text-sm text-white line-clamp-2 flex items-center gap-1.5">
-          <span v-if="hoverTooltip.hasPomodoro" class="shrink-0 select-none text-sm leading-none" :title="t('pomodoro')">🍅</span>
+          <span
+            v-if="hoverTooltip.hasPomodoro"
+            class="shrink-0 select-none inline-flex items-center text-rose-400"
+            data-pomodoro-mark
+            :title="t('pomodoro')"
+          >
+            <LucideIcon name="timer" class="w-4 h-4" />
+          </span>
           <span class="line-clamp-2">{{ hoverTooltip.title }}</span>
         </div>
         <div v-if="hoverTooltip.device" class="text-xs flex items-center gap-1.5">
@@ -420,6 +452,7 @@ import { sql } from '../api';
 import { t, formatDurationI18n, currentLang, getWeekdayNames } from '../i18n';
 import { openSiYuanDoc } from '../utils';
 import DeviceBadge from './Common/DeviceBadge.vue';
+import LucideIcon from './Common/LucideIcon.vue';
 
 const props = withDefaults(
   defineProps<{
