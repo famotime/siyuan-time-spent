@@ -596,7 +596,7 @@ const openDoc = (docId: string) => {
   openSiYuanDoc(docId);
 };
 
-// ==================== 拾事计划时间块联动 (PLANNED VS ACTUAL) ====================
+// ==================== 拾事时间块联动 (PLANNED VS ACTUAL) ====================
 const showPlannedBlocks = ref(true);
 const plannedTasks = ref<PlannedTaskBlock[]>([]);
 

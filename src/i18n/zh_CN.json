@@ -450,6 +450,6 @@
   "loadDataFailed": "加载数据失败，请重试",
   "settingEnableStatusBarTimerTitle": "状态栏专注胶囊",
   "settingEnableStatusBarTimerDesc": "在思源笔记右下角状态栏常驻显示极简专注胶囊（默认开启）",
-  "calendarPlannedLabel": "拾事计划",
+  "calendarPlannedLabel": "拾事",
   "calendarTogglePlannedTooltip": "显示/隐藏来自「拾事」插件的时间轴计划块"
 }
