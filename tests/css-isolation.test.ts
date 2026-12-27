@@ -1,8 +1,22 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, relative, resolve } from 'node:path'
+import { compileStyle, parse } from '@vue/compiler-sfc'
 import postcss from 'postcss'
 import { describe, expect, it } from 'vitest'
 import postcssConfig from '../postcss.config.js'
+
+function collectVueFiles(dir: string): string[] {
+  const files: string[] = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      files.push(...collectVueFiles(fullPath))
+    } else if (entry.name.endsWith('.vue')) {
+      files.push(fullPath)
+    }
+  }
+  return files
+}
 
 async function compileIndexCss() {
   const indexCssPath = resolve(__dirname, '../src/index.css')
@@ -81,5 +95,47 @@ describe('CSS 宿主隔离（Tailwind utilities 作用域）', () => {
     expect(dashboardRoot.matches(flexRuleSelector)).toBe(true)
     expect(dashboardChild.matches(flexRuleSelector)).toBe(true)
     expect(floatingTooltip.matches(flexRuleSelector)).toBe(true)
+  })
+})
+
+describe('CSS 宿主隔离（Vue SFC <style scoped> 作用域）', () => {
+  it('所有 Vue 组件的 <style scoped> 编译后选择器均保留 data-v 作用域，不会泄漏裸 [data-theme-mode] 等全局规则', () => {
+    const srcDir = resolve(__dirname, '../src')
+    const vueFiles = collectVueFiles(srcDir)
+    expect(vueFiles.length).toBeGreaterThan(0)
+
+    const unscopedSelectors: string[] = []
+    const scopeId = 'data-v-isolation-check'
+
+    for (const file of vueFiles) {
+      const source = readFileSync(file, 'utf8')
+      const { descriptor } = parse(source, { filename: file })
+
+      for (const style of descriptor.styles) {
+        if (!style.scoped) continue
+        const compiled = compileStyle({
+          source: style.content,
+          filename: file,
+          id: scopeId,
+          scoped: true,
+        })
+        expect(compiled.errors, `${relative(srcDir, file)} 编译失败`).toEqual([])
+
+        const root = postcss.parse(compiled.code)
+        root.walkRules((rule) => {
+          for (let parent = rule.parent; parent; parent = parent.parent) {
+            if (parent.type === 'atrule' && /keyframes$/i.test(parent.name)) return
+          }
+          for (const part of postcss.list.comma(rule.selector)) {
+            const trimmed = part.trim()
+            if (!trimmed.includes(scopeId)) {
+              unscopedSelectors.push(`${relative(srcDir, file)} => ${trimmed}`)
+            }
+          }
+        })
+      }
+    }
+
+    expect(unscopedSelectors).toEqual([])
   })
 })

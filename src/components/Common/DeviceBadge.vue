@@ -89,12 +89,12 @@ const iconSizeClass = computed(() => {
   color: #c084fc;
 }
 
-:global([data-theme-mode="light"]) .device-badge--list.device-badge--desktop {
+[data-theme-mode="light"] .device-badge--list.device-badge--desktop {
   background-color: color-mix(in srgb, #0284c7 12%, transparent);
   color: #0369a1;
 }
 
-:global([data-theme-mode="light"]) .device-badge--list.device-badge--mobile {
+[data-theme-mode="light"] .device-badge--list.device-badge--mobile {
   background-color: color-mix(in srgb, #9333ea 12%, transparent);
   color: #7e22ce;
 }
